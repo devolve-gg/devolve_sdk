@@ -1,12 +1,20 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as path;
 
 /// Windows locks running images. A short-lived helper waits for this process
 /// and uses ReplaceFile on the same volume. No paths are interpolated as code.
-Future<void> scheduleWindowsUpdate(File installed, File next) async {
+Future<void> scheduleWindowsUpdate(File installed, File next) {
+  // Windows PowerShell fails before it runs any script in a detached process.
+  // Keep the normal child process ports in a short-lived isolate so that the
+  // CLI can exit after the handshake while the helper waits on its handle.
+  return Isolate.run(() => _startHelper(installed.path, next.path));
+}
+
+Future<void> _startHelper(String current, String staged) async {
   final shell = path.join(
     Platform.environment['SystemRoot']!,
     'System32',
@@ -17,19 +25,18 @@ Future<void> scheduleWindowsUpdate(File installed, File next) async {
   final command = base64Encode([
     for (final unit in _replace.codeUnits) ...[unit & 255, unit >> 8],
   ]);
-  Future<String> digest(File file) async =>
-      (await sha256.bind(file.openRead()).first).toString();
+  Future<String> digest(String file) async =>
+      (await sha256.bind(File(file).openRead()).first).toString();
   final helper = await Process.start(
     shell,
     ['-NoProfile', '-NonInteractive', '-EncodedCommand', command],
     environment: {
       'DEVOLVE_PARENT': '$pid',
-      'DEVOLVE_OLD': installed.path,
-      'DEVOLVE_NEW': next.path,
-      'DEVOLVE_BEFORE': await digest(installed),
-      'DEVOLVE_AFTER': await digest(next),
+      'DEVOLVE_OLD': current,
+      'DEVOLVE_NEW': staged,
+      'DEVOLVE_BEFORE': await digest(current),
+      'DEVOLVE_AFTER': await digest(staged),
     },
-    mode: ProcessStartMode.detachedWithStdio,
   );
   // Windows PowerShell needs valid standard handles at startup. Wait until
   // the helper has opened the parent handle before reporting a pending update.
@@ -39,10 +46,14 @@ Future<void> scheduleWindowsUpdate(File installed, File next) async {
     final ready = await helper.stdout
         .transform(utf8.decoder)
         .transform(const LineSplitter())
-        .first
+        .firstWhere((_) => true, orElse: () => '')
         .timeout(const Duration(seconds: 15));
-    if (ready != 'ready')
+    if (ready != 'ready') {
       throw StateError('Windows update helper failed to start.');
+    }
+  } catch (_) {
+    helper.kill();
+    rethrow;
   } finally {
     await errors.cancel();
   }
@@ -76,6 +87,8 @@ try {
     if ((Digest $old) -ne $env:DEVOLVE_AFTER) { throw 'Checksum mismatch' }
     $info = [Diagnostics.ProcessStartInfo]::new($old, 'version --json')
     $info.UseShellExecute = $false
+    $info.RedirectStandardOutput = $true
+    $info.RedirectStandardError = $true
     $info.CreateNoWindow = $true
     $check = [Diagnostics.Process]::Start($info)
     if (!$check.WaitForExit(15000)) { $check.Kill(); $check.WaitForExit(); throw 'Timeout' }
