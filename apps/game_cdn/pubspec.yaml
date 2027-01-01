@@ -10,7 +10,7 @@ dependencies:
   crypto: ^3.0.6
   devolve_core:
     path: ../../packages/devolve_core
-  web: ^1.1.1
+  web: ^1.1.2
   devolve_publishing:
     path: ../../packages/devolve_publishing
 
