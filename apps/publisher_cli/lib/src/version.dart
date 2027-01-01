@@ -2,7 +2,7 @@ import 'dart:ffi';
 import 'dart:io';
 
 // The packaging tool and tests check this against pubspec.yaml.
-const cliVersion = '0.1.1';
+const cliVersion = '0.1.2';
 const updateKey = String.fromEnvironment('DEVOLVE_UPDATE_ROOT_KEY');
 const cliRevision = String.fromEnvironment(
   'DEVOLVE_REVISION',
