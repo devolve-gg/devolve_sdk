@@ -14,7 +14,7 @@ curl -fsSL https://raw.githubusercontent.com/devolve-gg/devolve_sdk/master/insta
 irm https://raw.githubusercontent.com/devolve-gg/devolve_sdk/master/install.ps1 | iex
 ```
 
-The Unix installer embeds the pinned Ed25519 root public key (`apps/publisher_cli/release/root.pub`), verifies `release-keys.json` and `downloads.json` signatures from `https://devolve.gg/agents/publish`, checks the archive SHA-256, and verifies `devolve --version` before installing into `~/.local/bin` (override with `--dir` or `DEVOLVE_BIN_DIR`).
+The Unix installer requires OpenSSL 3 or newer. On macOS, install it with `brew install openssl@3` if necessary. The installer embeds the pinned Ed25519 root public key (`apps/publisher_cli/release/root.pub`), verifies `release-keys.json` and `downloads.json` signatures from `https://devolve.gg/agents/publish`, checks the archive SHA-256, and verifies `devolve --version` before installing into `~/.local/bin` (override with `--dir` or `DEVOLVE_BIN_DIR`).
 
 For offline installs or pinning a known SHA-256 explicitly, pass `--source` and `--sha256` to the repository-root `install.sh` (or use `apps/publisher_cli/tool/install.sh` / `tool/install.ps1` with an independently trusted digest):
 
