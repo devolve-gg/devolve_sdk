@@ -41,28 +41,40 @@ const _timeout = Duration(seconds: 5);
 /// chosen by Chrome and recorded inside that profile before we load any game.
 Future<WipConnection> _connect(Directory profile, Completer<void> stop) async {
   final portFile = File(path.join(profile.path, 'DevToolsActivePort'));
-  for (var attempt = 0; attempt < 100 && !stop.isCompleted; attempt++) {
+  final clock = Stopwatch()..start();
+  const startupTimeout = Duration(seconds: 15);
+  while (clock.elapsed < startupTimeout && !stop.isCompleted) {
     if (await portFile.exists()) {
       final port = int.tryParse(
         (await portFile.readAsLines()).firstOrNull ?? '',
       );
       if (port != null && port > 0) {
+        final remaining = startupTimeout - clock.elapsed;
+        if (remaining <= Duration.zero) break;
+        final attemptBudget = remaining < const Duration(seconds: 2)
+            ? remaining
+            : const Duration(seconds: 2);
         final chrome = ChromeConnection('127.0.0.1', port);
         try {
           final tab = await chrome
               .getTab(
                 (tab) => tab.type == 'page' && tab.url == 'about:blank',
-                retryFor: const Duration(seconds: 3),
+                retryFor: attemptBudget,
               )
-              .timeout(_timeout);
-          if (tab == null) break;
-          return await tab
-              .connect(
-                onError: (_) {
-                  if (!stop.isCompleted) stop.complete();
-                },
-              )
-              .timeout(_timeout);
+              .timeout(attemptBudget + const Duration(seconds: 1));
+          if (tab != null) {
+            return await tab
+                .connect(
+                  onError: (_) {
+                    if (!stop.isCompleted) stop.complete();
+                  },
+                )
+                .timeout(_timeout);
+          }
+        } on SocketException {
+          // Chrome may write DevToolsActivePort slightly before listening.
+        } on TimeoutException {
+          // Retry until the overall startup budget expires.
         } finally {
           chrome.close();
         }
