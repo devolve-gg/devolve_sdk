@@ -4,15 +4,27 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    groups:
+      github-actions:
+        patterns:
+          - "*"
   - package-ecosystem: npm
     directory: /tool/integration
     schedule:
       interval: weekly
+    groups:
+      integration-npm:
+        patterns:
+          - "*"
   - package-ecosystem: cargo
     directories:
       - /apps/multiplayer_runtime/wasm_host
     schedule:
       interval: weekly
+    groups:
+      wasm-host-cargo:
+        patterns:
+          - "*"
   - package-ecosystem: pub
     directories:
       - /apps/*
@@ -20,3 +32,12 @@ updates:
       - /docs
     schedule:
       interval: weekly
+    groups:
+      sdk-pub:
+        patterns:
+          - "*"
+    ignore:
+      # web >=1.1.2 requires Dart SDK ^3.13.0; CI pins Dart 3.12.1.
+      - dependency-name: web
+        versions:
+          - ">= 1.1.2"
