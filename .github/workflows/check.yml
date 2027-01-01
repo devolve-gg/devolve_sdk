@@ -215,16 +215,36 @@ jobs:
           umask 077
           temp=$(mktemp -d "$RUNNER_TEMP/devolve-sign.XXXXXXXX")
           keychain="$temp/signing.keychain-db"
-          trap 'security delete-keychain "$keychain" || true; rm -rf "$temp"' EXIT
+          previous=$(security default-keychain -d user 2>/dev/null | cut -d '"' -f2 || true)
+          cleanup() {
+            if [[ -n "$previous" ]]; then security default-keychain -d user -s "$previous" || true; fi
+            security delete-keychain "$keychain" || true
+            rm -rf "$temp"
+          }
+          trap cleanup EXIT
+          echo "Preparing the isolated signing keychain"
           pass=$(openssl rand -hex 32)
           security create-keychain -p "$pass" "$keychain"
+          security set-keychain-settings -lut 3600 "$keychain"
+          security default-keychain -d user -s "$keychain"
           security unlock-keychain -p "$pass" "$keychain"
+          echo "Importing the Developer ID"
           printf '%s' "$MACOS_SIGNING_P12" | base64 --decode > "$temp/cert.p12"
           security import "$temp/cert.p12" -f pkcs12 -k "$keychain" -P "$MACOS_SIGNING_P12_PASSWORD" -T /usr/bin/codesign
+          rm "$temp/cert.p12"
+          unset MACOS_SIGNING_P12 MACOS_SIGNING_P12_PASSWORD
+          echo "Authorizing Apple signing tools"
           security set-key-partition-list -S apple-tool:,apple: -k "$pass" "$keychain" >/dev/null
+          unset pass
+          # Resolve the exact identity in this keychain, never a name on the runner.
+          echo "Verifying the imported identity"
+          identity=$(security find-identity -v -p codesigning "$keychain" |
+            awk -F '"' -v expected="$MACOS_SIGNING_IDENTITY" '$2 == expected {print $1}' | awk '{print $2}')
+          [[ "$identity" =~ ^[0-9A-Fa-f]{40}$ ]] || { echo "Expected one valid signing identity"; exit 1; }
           for target in darwin-arm64 darwin-amd64; do
+            echo "Signing $target"
             codesign --force --timestamp --options runtime --keychain "$keychain" \
-              --sign "$MACOS_SIGNING_IDENTITY" --entitlements entitlements.plist "$target/devolve"
+              --sign "$identity" --entitlements entitlements.plist "$target/devolve"
             codesign --verify --strict -R '=anchor apple generic and certificate leaf[field.1.2.840.113635.100.6.1.13] exists' "$target/devolve"
             (cd "$target" && zip -q "../signed/devolve-$target.zip" devolve LICENSE release.json)
           done

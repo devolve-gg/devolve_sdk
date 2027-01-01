@@ -1,6 +1,6 @@
 name: devolve_publisher_cli
 description: Publish browser games and player-authored records on Devolve.
-version: 0.1.2
+version: 0.1.3
 publish_to: none
 environment:
   sdk: ^3.12.0
