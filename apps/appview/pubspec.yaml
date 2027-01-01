@@ -17,7 +17,7 @@ dependencies:
       ref: d508428f7832e0aea136fc8dd3ed199301199dc9
   crypto: ^3.0.0
   did_plc: ^1.3.0
-  http: ^1.4.0
+  http: ^1.7.0
   multiformats: ^1.4.0
   pointycastle: ^4.0.0
   sqlite3: ^2.4.0
