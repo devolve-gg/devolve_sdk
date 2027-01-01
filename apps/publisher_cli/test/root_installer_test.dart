@@ -167,6 +167,39 @@ void main() {
     (path) => File('$path/pwsh').existsSync(),
   ));
 
+  test('macOS uses Homebrew OpenSSL 3 when PATH has OpenSSL 1.1', () async {
+    final temp = await Directory.systemTemp.createTemp('installer-openssl-');
+    addTearDown(() => temp.delete(recursive: true));
+    final old = File('${temp.path}/openssl');
+    await old.writeAsString('''#!/bin/sh
+if [ "\$1" = version ]; then echo "OpenSSL 1.1.1w"; exit 0; fi
+exit 1
+''');
+    await Process.run('chmod', ['700', old.path]);
+    final root = await Ed25519().newKeyPair();
+    final rootPub = base64Encode((await root.extractPublicKey()).bytes);
+    await _writeReleaseDir(
+      dir: temp,
+      rootKeyPair: root,
+      releaseKeyPair: await Ed25519().newKeyPair(),
+      target: cliTarget,
+      version: '0.1.0',
+      expires: DateTime.now().millisecondsSinceEpoch ~/ 1000 + 3600,
+    );
+    final result = await Process.run(
+      '/bin/sh',
+      [installer.absolute.path, '--source', temp.path, '--root-key', rootPub],
+      environment: {
+        'PATH': '${temp.path}:${Platform.environment['PATH']}',
+        'DEVOLVE_BIN_DIR': '${temp.path}/bin',
+      },
+    );
+    expect(result.exitCode, 0, reason: result.stderr.toString());
+  }, skip: !Platform.isMacOS || ![
+    '/opt/homebrew/opt/openssl@3/bin/openssl',
+    '/usr/local/opt/openssl@3/bin/openssl',
+  ].any((path) => File(path).existsSync()));
+
   test('installs, upgrades, and rejects tampered or expired releases', () async {
     final algorithm = Ed25519();
     final rootPair = await algorithm.newKeyPair();

@@ -155,34 +155,21 @@ esac
 OPENSSL_BIN=''
 if [ "$INSECURE_CHECKSUM_ONLY" = 0 ]; then
   [ -n "$ROOT_KEY" ] || fail 'Root public key must not be empty.'
-  if command -v openssl >/dev/null 2>&1; then
-    OPENSSL_BIN=$(command -v openssl)
-  fi
-  case $("$OPENSSL_BIN" version 2>/dev/null || true) in
-    ''|LibreSSL*)
-      for candidate in \
-        /opt/homebrew/bin/openssl \
-        /opt/homebrew/opt/openssl@3/bin/openssl \
-        /usr/local/opt/openssl@3/bin/openssl \
-        /usr/local/bin/openssl
-      do
-        if [ -x "$candidate" ]; then
-          case $("$candidate" version 2>/dev/null || true) in
-            OpenSSL*)
-              OPENSSL_BIN=$candidate
-              break
-              ;;
-          esac
-        fi
-      done
-      ;;
-  esac
-  [ -n "$OPENSSL_BIN" ] || fail 'openssl is required for Ed25519 verification (or pass --insecure-checksum-only).'
-  case $("$OPENSSL_BIN" version 2>/dev/null || true) in
-    LibreSSL*)
-      fail 'OpenSSL with Ed25519 support is required (macOS LibreSSL does not support Ed25519; install openssl via Homebrew or pass --insecure-checksum-only).'
-      ;;
-  esac
+  # OpenSSL 1.1 may precede OpenSSL 3 on PATH. Only select a verifier
+  # that supports the raw Ed25519 input used by verify_ed25519 below.
+  for candidate in \
+    "$(command -v openssl || true)" \
+    /opt/homebrew/opt/openssl@3/bin/openssl \
+    /usr/local/opt/openssl@3/bin/openssl \
+    /opt/homebrew/bin/openssl \
+    /usr/local/bin/openssl
+  do
+    if [ -x "$candidate" ] && "$candidate" pkeyutl -help 2>&1 | grep -q -- '-rawin'; then
+      OPENSSL_BIN=$candidate
+      break
+    fi
+  done
+  [ -n "$OPENSSL_BIN" ] || fail 'OpenSSL 3 or newer is required to verify Ed25519 signatures. On macOS, run brew install openssl@3.'
 fi
 
 tmp=''
