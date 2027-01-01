@@ -1,0 +1,16 @@
+name: devolve_npm
+description: JavaScript interop entry point and npm packaging for the Devolve Dart SDK.
+publish_to: none
+environment:
+  sdk: ^3.12.0
+dependencies:
+  devolve_animation:
+    path: ../devolve_animation
+  devolve_realtime:
+    path: ../devolve_realtime
+  devolve_core:
+    path: ../devolve_core
+  http: ^1.5.0
+  web: ^1.1.1
+dev_dependencies:
+  analyzer: ^12.0.0

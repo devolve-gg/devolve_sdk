@@ -1,0 +1,35 @@
+{
+  "name": "devolve-sdk",
+  "version": "0.1.0",
+  "license": "SEE LICENSE IN build/LICENSE",
+  "description": "Devolve world and guest identity SDK compiled from Dart, with generated TypeScript declarations.",
+  "type": "module",
+  "exports": {
+    "./animation": {
+      "types": "./build/animation.d.ts",
+      "default": "./build/animation.js"
+    },
+    "./animation/spec/*": "./build/spec/*",
+    ".": {
+      "types": "./build/index.d.ts",
+      "default": "./build/index.js"
+    }
+  },
+  "scripts": {
+    "build": "dart run tool/build.dart",
+    "prepack": "dart run tool/build.dart --with-source",
+    "typecheck": "node ../../tool/integration/node_modules/typescript/bin/tsc -p tsconfig.json",
+    "test": "npm run typecheck",
+    "test:browser": "node --test test/browser.test.ts && node test/animation.mjs && node test/three.mjs && node test/babylon.mjs && node test/articulated.mjs"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "files": [
+    "build/*.js",
+    "build/*.d.ts",
+    "build/spec",
+    "build/LICENSE",
+    "build/source"
+  ]
+}

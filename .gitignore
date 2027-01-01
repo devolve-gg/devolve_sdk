@@ -1,0 +1,14 @@
+.dart_tool/
+build/
+.pgtest/
+.tina/
+
+# macOS resource forks written by non-HFS volumes and file copies
+._*
+.DS_Store
+
+# Installation and deployment overlays
+.env
+.dev.vars
+.wrangler/
+docs/dist/

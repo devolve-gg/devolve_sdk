@@ -1,0 +1,23 @@
+name: devolve_oauth
+description: >-
+  AT Protocol OAuth primitives for native Devolve servers and CLI tools:
+  SSRF-safe DID/OAuth discovery, confidential private_key_jwt client auth,
+  web-server OAuth flows, and native loopback redirect handling.
+version: 0.1.0
+publish_to: none
+environment:
+  sdk: ^3.12.0
+dependencies:
+  atproto_oauth_client:
+    git:
+      url: https://github.com/HolotypePteLtd/atproto_oauth_client.git
+      ref: d508428f7832e0aea136fc8dd3ed199301199dc9
+  atproto_identity: ^0.6.0
+  atproto_oauth: ^0.8.3
+  crypto: ^3.0.0
+  devolve_atproto:
+    path: ../devolve_atproto
+  http: ^1.4.0
+dev_dependencies:
+  test: ^1.25.6
+  lints: ^6.0.0

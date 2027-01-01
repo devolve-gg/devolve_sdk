@@ -1,0 +1,22 @@
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+  - package-ecosystem: npm
+    directory: /tool/integration
+    schedule:
+      interval: weekly
+  - package-ecosystem: cargo
+    directories:
+      - /apps/multiplayer_runtime/wasm_host
+    schedule:
+      interval: weekly
+  - package-ecosystem: pub
+    directories:
+      - /apps/*
+      - /packages/*
+      - /docs
+    schedule:
+      interval: weekly

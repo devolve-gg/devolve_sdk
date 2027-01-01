@@ -1,0 +1,38 @@
+name: devolve_publisher_cli
+description: Publish browser games and player-authored records on Devolve.
+version: 0.1.1
+publish_to: none
+environment:
+  sdk: ^3.12.0
+executables:
+  devolve:
+dependencies:
+  atproto_oauth_client:
+    git:
+      url: https://github.com/HolotypePteLtd/atproto_oauth_client.git
+      ref: d508428f7832e0aea136fc8dd3ed199301199dc9
+  archive: ^4.0.7
+  crypto: ^3.0.6
+  cryptography: ^2.9.0
+  args: ^2.7.0
+  atproto_oauth: ^0.8.3
+  http: ^1.6.0
+  image: ^4.13.1
+  multiformats: ^1.4.0
+  path: ^1.9.0
+  pub_semver: ^2.2.0
+  sqlite3: ^2.9.4
+  webkit_inspection_protocol: ^1.2.1
+  devolve_atproto:
+    path: ../../packages/devolve_atproto
+  devolve_credentials:
+    path: ../../packages/devolve_credentials
+  devolve_oauth:
+    path: ../../packages/devolve_oauth
+  devolve_publishing:
+    path: ../../packages/devolve_publishing
+  devolve_worlds:
+    path: ../../packages/devolve_worlds
+dev_dependencies:
+  atproto_identity: ^0.6.0
+  test: ^1.25.6

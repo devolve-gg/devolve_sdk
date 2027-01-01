@@ -1,0 +1,491 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="data:,">
+<title>Game analytics · Devolve</title>
+<style>
+:root {
+  --bg: #17161b;
+  --ink: #f2f2f4;
+  --muted: #b0afbb;
+  --rule: #34333b;
+  --lime: #c8f042;
+  --amber: #ffca85;
+  --display: "Bricolage Grotesque", system-ui, sans-serif;
+  --mono: "Roboto Mono", ui-monospace, Menlo, monospace;
+  font: 16px/1.5 Inter, system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  background: var(--bg);
+  color: var(--ink);
+}
+* { box-sizing: border-box }
+body, p, h1, h2, dl, dd { margin: 0 }
+[hidden] { display: none !important }
+main, nav { width: min(1184px, 90%); margin-inline: auto }
+header { border-bottom: 1px solid var(--rule) }
+nav, .tabs, .heading { display: flex; align-items: center }
+nav { min-height: 63px; gap: 32px; font-size: 14px }
+nav svg { width: 146px; display: block }
+nav .tabs { margin-left: 46px }
+nav small { margin-left: auto; font-size: 13px; color: var(--muted) }
+a { text-decoration: none; color: inherit; font-weight: 500 }
+a:hover { color: var(--lime) }
+button, select { font: inherit; background: none; color: inherit; border: 0; padding: 0; cursor: pointer }
+:focus-visible { outline: 2px solid var(--lime); outline-offset: 3px }
+.tabs { gap: 30px; align-self: stretch }
+.tabs button { padding-inline: 6px; align-self: stretch; color: var(--muted); font-size: 14px; font-weight: 500 }
+.tabs button:hover { color: white }
+.tabs [aria-pressed=true] { color: white; font-weight: 600; box-shadow: 0 2px var(--lime) }
+.heading { justify-content: space-between; gap: 12px; padding: 42px 0 30px; flex-wrap: wrap }
+h1 { font: 800 clamp(28px, 4vw, 40px)/1.2 var(--display); letter-spacing: -.04em }
+time { font-size: 15px; color: var(--muted) }
+table { width: 100%; border-collapse: collapse; table-layout: fixed }
+th { font-weight: 500; text-align: left }
+thead th { padding: 0 0 16px; color: var(--muted); font-size: 14px }
+thead th:first-child { padding-left: 32px }
+thead th:not(:first-child), .game td { text-align: right }
+thead th:last-child, .game td:last-child { padding-right: 3.55% }
+.game { position: relative; cursor: pointer; border-top: 1px solid var(--rule) }
+.game, summary, button { -webkit-tap-highlight-color: transparent }
+.game:active, summary:active { background: #25262a }
+.game:first-child { border-color: #50505b }
+.game th, .game td { padding: 0; height: 62px }
+.game td { font: 500 16px/24px var(--mono); letter-spacing: -.03em; position: relative }
+.game:first-child td { font-size: 17px }
+.game th button, summary { padding-left: 32px; text-align: left }
+.game th button { width: 100%; display: block; line-height: 22px }
+.game th button::before, summary::before {
+  content: "+";
+  position: absolute;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  font: 400 18px/24px system-ui;
+  color: var(--muted);
+  width: 18px;
+  text-align: center;
+}
+.game [aria-expanded=true]::before, details[open] summary::before { content: "−"; color: var(--lime) }
+.game:has([aria-expanded=true]) { color: var(--lime) }
+@media (hover: hover) {
+  .game:hover th, summary:hover strong { color: var(--lime) }
+}
+.game:first-child button, .game [aria-expanded=true] { font-weight: 600 }
+.game small { display: block; color: var(--muted); font: 400 13px/18px Inter, system-ui, sans-serif; margin-top: 2px }
+.bar { position: absolute; left: 0; width: 61.3%; top: calc(50% - 3px) }
+.bar i { display: block; height: 6px; background: var(--lime); border-radius: 1px }
+.na { color: var(--muted) }
+#detail td { padding: 0 }
+.history { display: grid; grid-template-columns: 36% minmax(0, 1fr); min-height: 230px; background: #1d1c23 }
+.controls { padding: 20px 0 14px 32px; min-width: 0 }
+select { max-width: 100%; font: 700 20px/28px var(--display); letter-spacing: -.4px; color-scheme: dark }
+option { color: var(--ink); background: var(--bg); font: 15px system-ui }
+#ranges { margin-top: 12px; height: 38px; gap: 14px }
+#ranges button { padding-inline: 11px }
+#launch { display: grid; grid-template-columns: repeat(4, 1fr); margin-top: 30px }
+#launch dt, #rate { font-size: 13px; color: var(--muted) }
+#launch dd { margin: 4px 0 8px; font: 500 16px/24px var(--mono) }
+#coverage { margin-top: 20px; color: var(--amber); font-size: 14px }
+#coverage:empty { display: none }
+@media (min-width: 881px) {
+  #performance[hidden] + #coverage { margin-top: 65px }
+}
+.chart { position: relative; min-width: 0; align-self: center; padding: 8px 38px 8px 29px }
+#plot { touch-action: pan-y; cursor: crosshair; font-size: 12px; font-variant-numeric: tabular-nums }
+#plot svg { display: block; width: 100%; overflow: visible }
+#plot.empty { cursor: default; font-size: 16px; color: var(--muted); text-align: center }
+#readout { position: absolute; top: 8px; left: 15%; pointer-events: none; background: var(--bg); padding: 3px 9px; font-size: 13px }
+#readout:empty { display: none }
+main { padding-bottom: 34px }
+#runtime { border-top: 1px solid #4b4a53; padding: 14px 0 }
+summary { position: relative; display: grid; grid-template-columns: 25% 25% 25% 25%; align-items: center; min-height: 51px; padding-right: 42px; cursor: pointer; font-size: 15px }
+summary::-webkit-details-marker { display: none }
+summary time { text-align: right; font-size: 14px }
+summary strong { font-size: 16px; font-weight: 600 }
+.health { display: grid; grid-template-columns: 25% 1fr; padding: 18px 42px 18px 32px; gap: 12px; color: var(--muted); font-size: 14px }
+.health p { line-height: 2 }
+.health strong { color: var(--ink) }
+.split { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap }
+.capacity { display: flex; gap: 2px; margin: 16px 0 12px; height: 8px }
+.capacity i, .key::before { background: var(--color) }
+.connected { --color: var(--lime) }
+.reserved { --color: #cac9d3 }
+.free { --color: #57565f }
+.key::before { content: ""; display: inline-block; width: 9px; height: 9px; margin-right: 8px }
+@media (max-width: 1050px) {
+  .bar { width: 49% }
+  .history { grid-template-columns: 40% minmax(0, 1fr) }
+  .chart { padding-inline: 14px }
+  .controls { padding-left: 16px }
+  .game td { font-size: 14px }
+  .game:first-child td { font-size: 15px }
+  .health, summary { padding-right: 0 }
+  summary { grid-template-columns: 19% 31% 25% 25% }
+  nav .tabs { margin-left: 0 }
+}
+@media (max-width: 880px) {
+  .history { grid-template-columns: 100% }
+  .controls { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 14px; padding: 14px 16px 6px }
+  #performance, #launch, #rate, #coverage { grid-column: 1/-1; margin: 0 }
+  #ranges { margin-top: 0; height: 34px }
+  .chart { padding-block: 16px }
+  .health { grid-template-columns: 100% }
+  .bar { width: 39% }
+  .tabs, nav { gap: 14px }
+  summary { font-size: 14px }
+}
+@media (max-width: 740px) {
+  main, nav { width: calc(100% - 32px) }
+  nav { flex-wrap: wrap; padding-top: 16px; gap: 8px 16px }
+  nav .tabs { order: 1; flex-basis: 100%; height: 44px }
+  nav svg { width: 120px }
+  nav small { font-size: 12px }
+  .heading { padding: 24px 0 20px }
+  .heading time { font-size: 13px }
+  table, tbody, th, td, #detail { display: block }
+  colgroup { display: none }
+  thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+  .game { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); padding: 12px 0; gap: 10px 0 }
+  .game th { grid-column: 1/-1; height: auto }
+  .game th button { padding-left: 24px }
+  .game th button::before { top: 23px }
+  .game td, .game:first-child td, .game td:last-child { height: auto; font-size: 14px; padding: 0; text-align: left }
+  .game td::before { display: block; content: attr(data-label); color: var(--muted); font: 400 12px/18px Inter, system-ui, sans-serif; letter-spacing: 0 }
+  .game .plays { position: static }
+  .bar { left: 62%; width: 38%; top: 21px }
+  summary { grid-template-columns: 1fr auto; row-gap: 5px; padding-left: 24px; font-size: 13px }
+  summary time { grid-area: 1 / 2; font-size: 12px }
+  summary span:last-of-type { text-align: right }
+  .health { padding-left: 24px }
+  .key { font-size: 12px }
+}
+@media (max-width: 540px) {
+  .controls { grid-template-columns: 1fr; padding-inline: 10px }
+  #launch dt { font-size: 11px }
+  #launch dd { font-size: 14px }
+  .chart { padding-inline: 8px }
+  #plot { font-size: 11px }
+  .heading { row-gap: 4px }
+  .heading time { flex-basis: 100% }
+}
+</style>
+</head>
+<body>
+<header>
+  <nav aria-label="Analytics">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 329 50" role="img" aria-label="DEVOLVE.GG">
+  <title>DEVOLVE.GG</title>
+  <g transform="translate(0 3)" fill="#FFFFFF" fill-rule="evenodd">
+    <path fill="#C8F042" d="M 0 0 H 27 L 29 2 V 42 L 27 44 H 0 Z M 9.2 9.2 H 19 L 19.8 10 V 34 L 19 34.8 H 9.2 Z"/>
+    <path fill="#C8F042" d="M 36 0 H 61.5 V 9.2 H 45.2 V 17.4 H 58.5 V 26.6 H 45.2 V 34.8 H 61.5 V 44 H 36 Z"/>
+    <path fill="#C8F042" d="M 64 46 L 78 -2 H 83.5 L 69.5 46 Z"/>
+    <path d="M 84.5 0 H 94 L 99 30.5 L 104 0 H 113.5 L 103.6 44 H 94.4 Z"/>
+    <path d="M 122.5 0 H 147.5 L 149.5 2 V 42 L 147.5 44 H 122.5 L 120.5 42 V 2 Z M 130.5 9.2 H 139.5 L 140.3 10 V 34 L 139.5 34.8 H 130.5 L 129.7 34 V 10 Z"/>
+    <path d="M 156.5 0 H 165.7 V 34.8 H 180 V 44 H 156.5 Z"/>
+    <path d="M 183 0 H 192.5 L 197.5 30.5 L 202.5 0 H 212 L 202.1 44 H 192.9 Z"/>
+    <path d="M 218.5 0 H 244 V 9.2 H 227.7 V 17.4 H 241 V 26.6 H 227.7 V 34.8 H 244 V 44 H 218.5 Z"/>
+    <path fill="#C8F042" d="M 251.5 35 H 260.5 V 44 H 251.5 Z"/>
+    <path fill="#C8F042" d="M 267.5 0 H 291.5 L 293.5 2 V 14 H 284.5 V 9.8 L 283.7 9 H 275.3 L 274.5 9.8 V 34.2 L 275.3 35 H 283.7 L 284.5 34.2 V 28 H 279.5 V 20 H 293.5 V 42 L 291.5 44 H 267.5 L 265.5 42 V 2 Z"/>
+    <path fill="#C8F042" d="M 300.5 0 H 324.5 L 326.5 2 V 14 H 317.5 V 9.8 L 316.7 9 H 308.3 L 307.5 9.8 V 34.2 L 308.3 35 H 316.7 L 317.5 34.2 V 28 H 312.5 V 20 H 326.5 V 42 L 324.5 44 H 300.5 L 298.5 42 V 2 Z"/>
+  </g>
+</svg>
+    <div class="tabs" id="roles" role="group" aria-label="View as">
+      <button data-role="operator" aria-pressed="true">Operator</button>
+      <button data-role="publisher" aria-pressed="false">Publisher</button>
+    </div>
+    <small title="Synthetic data. No events collected.">Sample data</small>
+    <a href="analytics-plan.md">Reference</a>
+  </nav>
+</header>
+<main>
+  <div class="heading">
+    <h1 id="heading">Game analytics</h1>
+    <time datetime="2026-12-12">12 Dec 2026 UTC</time>
+  </div>
+  <noscript>Enable JavaScript to explore the sample data.</noscript>
+  <table aria-labelledby="heading">
+    <colgroup>
+      <col style="width:27.2%"><col style="width:27.3%"><col style="width:18.1%"><col style="width:11.3%"><col>
+    </colgroup>
+    <thead><tr>
+      <th scope="col">Game</th><th scope="col" aria-sort="descending">Plays ↓</th>
+      <th scope="col">Active accounts</th><th scope="col">Worlds</th><th scope="col">Load p95</th>
+    </tr></thead>
+    <tbody id="games">
+    <tr id="detail" hidden><td colspan="5">
+      <div class="history">
+        <div class="controls">
+          <select id="metric" aria-label="Daily metric"></select>
+          <div class="tabs" id="ranges" role="group" aria-label="Reporting period">
+            <button data-days="7" aria-pressed="false">7 days</button>
+            <button data-days="28" aria-pressed="true">28 days</button>
+          </div>
+          <div id="performance" hidden>
+            <dl id="launch"></dl>
+            <p id="rate"></p>
+          </div>
+          <p id="coverage"></p>
+        </div>
+        <div class="chart">
+          <div id="plot" role="slider" tabindex="0" aria-label="Inspect day with arrow keys"></div>
+          <output id="readout"></output>
+        </div>
+      </div>
+    </td></tr>
+    </tbody>
+  </table>
+  <details id="runtime">
+    <summary>
+      <strong>Runtime</strong>
+      <span>635 connected accounts</span><span>84 occupied Worlds</span>
+      <time datetime="2026-12-13T14:30:00Z">13 Dec, 14:30 UTC</time>
+    </summary>
+    <div class="health">
+      <p>301 active public Worlds<br>4 of 4 runtimes reporting<br>Last report 8s ago</p>
+      <div>
+        <div class="split"><strong>1,024 slots</strong><span>Directory lag 12s</span></div>
+        <div class="capacity" aria-hidden="true">
+          <i class="connected" style="flex:681"></i><i class="reserved" style="flex:28"></i><i class="free" style="flex:315"></i>
+        </div>
+        <div class="split">
+          <span class="key connected">681 connected</span>
+          <span class="key reserved">28 reserved</span>
+          <span class="key free">315 free</span>
+        </div>
+      </div>
+    </div>
+  </details>
+</main>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+// The preview is local. Dates and measurements are synthetic and fixed in UTC.
+const games = [
+  ['Glass Harbor', 'Tidal Works', 3840, 1282, 136, 1.9],
+  ['Night Relay', 'Tidal Works', 1860, 892, 87, 2.2],
+  ['Little Orbit', 'Tidal Works', 740, null, null, 1.3],
+  ['Cloud Circuit', 'Maple Arcade', 2530, 1046, 102, 2.5],
+  ['Starfall Bay', 'Echo House', 1298, 412, 43, 2.9],
+  ['Soft Landing', 'Studio Elm', 604, 183, 22, 1.8],
+];
+const all = ['All 128 games', '119 listed, 46 publishers', 17620, 5218, 614, 2.4, 128, 46];
+const mine = ['All games', 'Tidal Works', 6440, 2041, 223, 2.1];
+const metrics = {
+  plays: ['Daily plays', 2],
+  accounts: ['Daily active accounts', 3],
+  worlds: ['Worlds used', 4],
+  latency: ['Frame load p95', 5],
+  catalog: ['Published games', 6],
+  publishers: ['Publishers', 7],
+};
+const shape = [.48,.51,.47,.52,.57,.64,.71,.65,.59,.63,.58,.64,.72,.83,.76,.73,.79,.72,.75,.88,.94,.86,.82,.84,.80,.89,.96,1];
+const fmt = n => n.toLocaleString('en-US');
+const label = i => i < 16 ? (15 + i) + ' Nov' : (i - 15) + ' Dec';
+const detail = $('detail');
+const indices = games.map((_, i) => i).sort((a, b) => games[b][2] - games[a][2]);
+const portfolio = indices.filter(i => games[i][1] === mine[1]);
+let publisher = false, selected = -1, metric = 'accounts', days = 28, day = 27;
+let geometry;
+const scope = () => selected >= 0 ? games[selected] : publisher ? mine : all;
+const realtime = () => metric === 'accounts' || metric === 'worlds';
+
+function value(i) {
+  const column = metrics[metric][1];
+  const base = scope()[column];
+  if (base == null || (realtime() && i === 18)) return null;
+  if (metric === 'latency') {
+    return +(base * (1 + (i === 27 ? 0 : Math.sin(i * 1.4) * .08) + (i < 23 ? .22 : 0))).toFixed(1);
+  }
+  if (column >= 6) return base - Math.floor((27 - i) * (metric === 'catalog' ? .72 : .23));
+  const sample = (v, id) => Math.round(v * shape[i] * (i === 27 ? 1 : 1 + .04 * Math.sin(i * 3.2 + id + column)));
+  // Accounts are deduplicated at each scope, so they cannot be summed.
+  if (publisher && selected < 0 && (metric === 'plays' || metric === 'worlds')) {
+    return portfolio.reduce((sum, id) => sum + sample(games[id][column] ?? 0, id), 0);
+  }
+  return sample(base, selected);
+}
+
+function renderRows() {
+  $('heading').textContent = publisher ? mine[1] : 'Game analytics';
+  $('runtime').hidden = publisher;
+  for (const b of $('roles').children) b.setAttribute('aria-pressed', (b.dataset.role === 'publisher') === publisher);
+  const ids = publisher ? portfolio : indices;
+  const mostPlays = games[ids[0]][2];
+  const rows = [-1, ...ids].map(id => {
+    const g = id === -1 ? (publisher ? mine : all) : games[id];
+    const bar = id === -1 ? '' : `<span class="bar" aria-hidden="true"><i style="width:${100 * g[2] / mostPlays}%"></i></span>`;
+    const row = document.createElement('tr');
+    row.className = 'game';
+    row.innerHTML = `
+      <th scope="row"><button data-game="${id}" aria-expanded="false" aria-controls="detail">${g[0]}
+        ${publisher ? '' : '<small>' + g[1] + '</small>'}</button></th>
+      <td class="plays" data-label="Plays">${bar}${fmt(g[2])}</td>
+      <td data-label="Accounts">${count(g[3])}</td>
+      <td data-label="Worlds">${count(g[4])}</td>
+      <td data-label="Load p95">${g[5]} s</td>`;
+    return row;
+  });
+  detail.hidden = true;
+  $('games').replaceChildren(...rows, detail);
+}
+
+function count(n) {
+  return n == null ? '<span class="na" aria-label="Single-player" title="Single-player">—</span>' : fmt(n);
+}
+
+function launches() {
+  $('performance').hidden = !publisher;
+  if (!publisher) return;
+  const plays = scope()[2];
+  const attempts = plays + Math.round(plays * .18);
+  const failed = Math.round(attempts * .012), unresolved = Math.round(attempts * .03);
+  const stats = {Launches: attempts, Loaded: attempts - failed - unresolved, Failed: failed, Unresolved: unresolved};
+  $('launch').innerHTML = Object.entries(stats).map(([k, n]) => `<div><dt>${k}</dt><dd>${fmt(n)}</dd></div>`).join('');
+  $('rate').textContent = Math.round(100 * plays / attempts) + '% reached 10 seconds';
+}
+
+function draw() {
+  if (detail.hidden) return;
+  const plot = $('plot');
+  const empty = realtime() && scope()[3] == null;
+  const partial = realtime() && days === 28 && !empty;
+  $('coverage').textContent = partial ? 'Incomplete reports on 3 Dec' : '';
+  $('ranges').hidden = empty;
+  plot.classList.toggle('empty', empty);
+  plot.tabIndex = empty ? -1 : 0;
+  plot.setAttribute('role', empty ? 'status' : 'slider');
+  if (empty) {
+    geometry = null;
+    for (const key of ['label','valuemin','valuemax','valuenow','valuetext']) plot.removeAttribute('aria-' + key);
+    plot.textContent = 'Single-player game. No realtime accounts or Worlds.';
+    $('readout').textContent = '';
+    return;
+  }
+
+  const start = 28 - days;
+  const points = shape.map((_, i) => value(i));
+  const max = Math.max(1, ...points.slice(start).filter(n => n != null));
+  const unit = metric === 'latency' ? .5 : 10 ** Math.max(0, Math.floor(Math.log10(max)) - 1);
+  const top = Math.ceil(max / (unit * 4)) * unit * 4;
+  const w = plot.clientWidth, left = 56, right = w - 16, bottom = 175;
+  if (right <= left) return;
+  const step = (right - left) / (days - 1);
+  const x = i => left + (i - start) * step;
+  const y = v => bottom - 154 * v / top;
+  geometry = {start, step, left};
+  const print = n => metric === 'latency' ? n.toFixed(1) + ' s' : fmt(n);
+  let svg = `<svg aria-hidden="true" viewBox="0 0 ${w} 204" fill="#b0afbb">
+    <defs><linearGradient id="fill" x2="0" y2="1">
+      <stop stop-color="var(--lime)" stop-opacity=".08"/><stop offset="1" stop-color="var(--lime)" stop-opacity="0"/>
+    </linearGradient></defs>`;
+  for (let k = 0; k <= 4; k++) {
+    const n = k * top / 4;
+    svg += `<path d="M${left} ${y(n)}H${right}" stroke="#373640"/>
+      <text text-anchor="end" x="${left - 10}" y="${y(n) + 4}">${print(n)}</text>`;
+  }
+  for (let k = 0; k <= 3; k++) {
+    const i = start + Math.round(k * (days - 1) / 3);
+    svg += `<text x="${x(i)}" y="199" text-anchor="${k === 3 ? 'end' : 'middle'}"
+      fill="${partial && i === 18 ? 'var(--amber)' : '#b0afbb'}">${label(i)}</text>`;
+  }
+  if (partial) svg += `<rect x="${x(18) - step * .4}" y="21" width="${step * .8}" height="154" fill="var(--amber)" opacity=".12"/>`;
+  // End the path at missing reports so no line crosses an unknown interval.
+  let path = '', first;
+  for (let i = start; i <= points.length; i++) {
+    if (points[i] != null) {
+      if (!path) first = i;
+      path += `${path ? 'L' : 'M'}${x(i)} ${y(points[i])}`;
+    } else if (path) {
+      svg += `<path d="${path}V${bottom}H${x(first)}Z" fill="url(#fill)"/>
+        <path d="${path}" fill="none" stroke="var(--lime)" stroke-width="2.5" stroke-linejoin="round"/>`;
+      path = '';
+    }
+  }
+  if (selected >= 0) svg += `<path d="M${x(23)} 18V175" stroke="#b0afbb" stroke-dasharray="4 5"/>
+    <text x="${x(23)}" y="12" text-anchor="middle">v1.4</text>`;
+  svg += `<path d="M${x(day)} 20V175" stroke="#b0afbb" stroke-dasharray="2 4"/>`;
+  if (points[day] != null) svg += `<circle cx="${x(day)}" cy="${y(points[day])}" r="5" stroke="#1d1c23" stroke-width="2" fill="var(--lime)"/>`;
+  plot.innerHTML = svg + '</svg>';
+  const text = label(day) + ' · ' + (points[day] == null ? 'Missing report' : print(points[day]));
+  const aria = {label: metrics[metric][0], valuemin: start, valuemax: 27, valuenow: day, valuetext: text};
+  for (const [key, v] of Object.entries(aria)) plot.setAttribute('aria-' + key, v);
+  $('readout').textContent = plot.matches(':hover, :focus') || day !== 27 ? text : '';
+}
+
+function setPeriod(n) {
+  days = n;
+  day = 27;
+  for (const b of $('ranges').children) b.setAttribute('aria-pressed', Number(b.dataset.days) === days);
+  draw();
+}
+
+$('roles').onclick = event => {
+  const role = event.target.dataset.role;
+  if (!role || publisher === (role === 'publisher')) return;
+  publisher = role === 'publisher';
+  selected = -1;
+  metric = publisher ? 'plays' : 'accounts';
+  renderRows();
+};
+
+$('games').onclick = event => {
+  const row = event.target.closest('.game');
+  if (!row) return;
+  const button = row.querySelector('button');
+  const wasOpen = button.getAttribute('aria-expanded') === 'true';
+  const previous = $('games').querySelector('[aria-expanded=true]');
+  if (previous) previous.setAttribute('aria-expanded', false);
+  detail.hidden = true;
+  if (wasOpen) return;
+  selected = Number(button.dataset.game);
+  button.setAttribute('aria-expanded', true);
+  row.after(detail);
+  detail.hidden = false;
+  const options = Object.entries(metrics).filter(([, info]) => info[1] < scope().length);
+  if (!options.some(([name]) => name === metric)) metric = 'accounts';
+  $('metric').replaceChildren(...options.map(([key, [name]]) => new Option(name, key)));
+  $('metric').value = metric;
+  detail.setAttribute('aria-label', scope()[0] + ' history');
+  launches();
+  setPeriod(days);
+  if (row.getBoundingClientRect().top < 0) row.scrollIntoView({block: 'start'});
+};
+detail.addEventListener('keydown', event => {
+  if (event.key !== 'Escape') return;
+  const button = $('games').querySelector('[aria-expanded=true]');
+  button.focus();
+  button.click();
+});
+$('metric').onchange = event => { metric = event.target.value; setPeriod(days); };
+$('ranges').onclick = event => { if (event.target.dataset.days) setPeriod(Number(event.target.dataset.days)); };
+
+function inspect(event) {
+  if (!geometry) return;
+  const {start, left, step} = geometry;
+  const position = event.clientX - $('plot').getBoundingClientRect().left;
+  const next = Math.max(start, Math.min(27, start + Math.round((position - left) / step)));
+  if (day !== next || !$('readout').textContent) { day = next; draw(); }
+}
+renderRows();
+$('plot').onpointermove = inspect;
+$('plot').onpointerdown = inspect;
+$('plot').onpointerleave = event => {
+  if (event.pointerType === 'mouse' && !$('plot').matches(':focus')) { day = 27; draw(); }
+};
+$('plot').onfocus = draw;
+$('plot').onblur = () => { day = 27; draw(); };
+$('plot').onkeydown = event => {
+  if (!geometry) return;
+  const next = {ArrowLeft: day - 1, ArrowRight: day + 1, Home: geometry.start, End: 27}[event.key];
+  if (next == null) return;
+  event.preventDefault();
+  day = Math.max(geometry.start, Math.min(27, next));
+  draw();
+};
+new ResizeObserver(draw).observe($('plot'));
+</script>
+</body>
+</html>

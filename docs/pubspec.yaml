@@ -1,0 +1,12 @@
+name: devolve_docs
+description: Static SDK documentation builder (Dart + Jaspr).
+publish_to: none
+environment:
+  sdk: ^3.12.0
+dependencies:
+  jaspr: ^0.16.4
+  devolve_core:
+    path: ../packages/devolve_core
+  markdown: ^7.3.1
+  web: ^1.1.1
+  yaml: ^3.1.4

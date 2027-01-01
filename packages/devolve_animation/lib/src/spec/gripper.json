@@ -1,0 +1,21 @@
+{
+  "format":"devolve.animation","version":2,"id":"inspect","durationMs":1000,
+  "native":{"ref":"open","t":125},
+  "tracks":[
+    {"id":"travel","target":"actor","channel":"path.progress","keys":[
+      {"id":"a0","t":0,"value":0,"ease":[0.25,0,0.75,1]},
+      {"id":"a1","t":1000,"value":1}
+    ]},
+    {"id":"glow","target":"shell","channel":"material.emissive","keys":[
+      {"id":"g0","t":250,"value":1},{"id":"g1","t":500,"value":5},{"id":"g2","t":750,"value":1}
+    ]},
+    {"id":"park","target":"beacon","channel":"visible","keys":[
+      {"id":"v0","t":0,"value":true},{"id":"v1","t":900,"value":false}
+    ]}
+  ],
+  "events":[
+    {"id":"probe","kind":"effect","ref":"pulse","target":"outlet","destination":"beacon","t":250,"durationMs":500,"seed":42,"intensity":1.25,"optional":true},
+    {"id":"hit","kind":"marker","name":"aligned","t":500},
+    {"id":"snap","kind":"audio","ref":"click","target":"hinge","t":500,"gain":0.5,"optional":true}
+  ]
+}

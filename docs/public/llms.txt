@@ -1,0 +1,47 @@
+# Devolve SDK
+
+A game is a publisher-owned catalog and its releases. A World is a shareable destination within a game. Its address identifies a `gg.devolve.world` record. The game manages live and persisted state separately.
+
+Coding agents building or publishing a game can start with the [agent guide](/skill.md).
+
+## Key Concepts
+
+- [What is Devolve?](/docs/) — Start here to understand Devolve, what a Game consists of, where game and player files live, and how Worlds and multiplayer fit together.
+- [Devolve SDK](/docs/sdk/) — How publishing a game differs from integrating the Devolve SDK, when you need the SDK, and how different engines use it.
+- [Worlds](/docs/worlds/) — What it means to create, own or join a World, and how a World differs from its game state.
+
+## Publish a game
+
+- [Publish your first game](/docs/game-publishing/) — Preview your browser game locally, upload a public preview, and publish its play link.
+- [Publisher CLI & devolve.json](/docs/publisher-cli/) — Capture gameplay screenshots, roll back releases, automate CI uploads, configure linked storage, and enable Agent Design Mode.
+
+## Devolve SDK
+
+- [Authenticating](/docs/accounts/) — Set up the SDK, let players jump straight in as guests, sign in with an AT Protocol handle, and migrate guest data later.
+- [Creating & Joining Worlds](/docs/creating-worlds/) — Create a World, control who can find and join it, share play links, connect to live services, and manage World status.
+- [World State](/docs/updating-world-state/) — How to save game progress across world.config, player accounts, and WebAssembly checkpoints instead of keeping everything in memory.
+- [Player content](/docs/player-content/) — Save custom items, 3D assets, and public progress to a player's own account, and load creations from other players.
+- [Player agents & harnesses](/docs/player-agents/) — Use Design Mode to let players connect their local AI harness to your game's preview camera, canvas capture, and MCP tools.
+- [Animations](/docs/animations/) — Evaluate portable, data-only player animations across any renderer, let players refine them with Design Mode agents, and save approved motions to their AT Protocol repository.
+- [Multiplayer](/docs/multiplayer/) — Connect a World to Devolve's managed Relay service, 20 Hz ReactPhysics3D physics service, or a custom WebAssembly worker runtime.
+- [Relay](/docs/relay/) — Send authenticated live messages between players over Devolve's stateless managed Relay service without writing server code.
+- [Physics](/docs/realtime-physics/) — Run 20 Hz server-side 3D rigid-body physics with ReactPhysics3D from signed .dphys scenes and interpolate live bodies on the client.
+- [Custom WebAssembly](/docs/custom-wasm/) — Bundle a zero-dependency WebAssembly referee or custom simulation loop inside your Game Build, save private checkpoints, and send frames from your client.
+- [Chess walkthrough](/docs/chess-walkthrough/) — Follow a player-created World from publishing and player-owned chess sets to invite links, a Wasm referee and saved moves.
+- [MMORPG walkthrough](/docs/mmorpg-walkthrough/) — Publish an online RPG with studio-owned regional shards, instant guest accounts, an authoritative 20 Hz simulation, and player-owned cosmetics.
+
+## Reference
+
+- [Managed limits & quotas](/docs/limits/) — Enabling managed realtime on devolve.gg, Free Tier quotas, per-socket rate limits, WebAssembly budgets, and release size limits.
+- [Games hub & catalog](/docs/games-hub/) — Permissionless AT Protocol game catalog (gg.devolve.game.catalog), activity feed, and AppView firehose directory endpoints.
+- [Wasm worker ABI](/docs/worker-abi/) — Zero-import WebAssembly guest ABI, trusted server time, 8-byte-aligned event batches, 48-byte DevolveStepHeader, scheduled wakes, and ATProto authority persistence.
+- [Animation format & limits](/docs/animation-format/) — Devolve animation v2 document schema, coordinate rules, rigid and articulated channels, glTF 2.0 rig import limits, default budgets, and Design Mode MCP tools.
+- [Identity & credential custody](/docs/identity/) — Which credentials the player, AppView, PDS, and Multiplayer Runtime hold, and what each one can do.
+- [Glossary](/docs/glossary/) — The terms Devolve uses for people, publishing, game hosting, and AT Protocol.
+- [Licensing](/docs/licensing/) — How the Devolve software license applies to game developers, published content, and instance operators.
+
+## Machine-readable specs
+
+- [sessions-protocol.json](/spec/sessions-protocol.json) describes game frame payloads, close codes, and the guest ABI.
+- [session-authority.md](/spec/session-authority.md) documents `WorldAuthority` and `WorldSink`.
+- [Full documentation](/llms-full.txt) contains the guides in a single Markdown file.

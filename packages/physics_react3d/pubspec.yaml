@@ -1,0 +1,19 @@
+name: physics_react3d
+description: Native ReactPhysics3D WorldModule and server-authoritative 3D movement engine for Devolve.
+version: 0.1.0
+homepage: https://github.com/devolve-gg/devolve_sdk
+publish_to: none
+environment:
+  sdk: ^3.12.0
+dependencies:
+  devolve_publishing:
+    path: ../devolve_publishing
+  devolve_realtime:
+    path: ../devolve_realtime
+  reactphysics3d_dart:
+    git:
+      url: https://github.com/nmfisher/reactphysics3d_dart.git
+      ref: 05d235b0313113c246bf24b9410f17fb42a6eb33
+dev_dependencies:
+  test: ^1.25.6
+  lints: ^6.0.0

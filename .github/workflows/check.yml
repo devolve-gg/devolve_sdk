@@ -1,0 +1,538 @@
+name: Build and check Devolve
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  security:
+    name: Security checks
+    outputs:
+      checks: ${{ steps.changes.outputs.checks }}
+      build: ${{ steps.changes.outputs.build }}
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Lint workflows and scan new commits for secrets
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          curl -fsSL --proto '=https' https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz -o lint.tar.gz
+          echo '8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8  lint.tar.gz' | sha256sum -c -
+          tar -xzf lint.tar.gz actionlint
+          curl -fsSL --proto '=https' https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz -o leaks.tar.gz
+          echo '551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  leaks.tar.gz' | sha256sum -c -
+          tar -xzf leaks.tar.gz gitleaks
+          printf '[extend]\nuseDefault = true\n' > rules.toml
+          cd "$GITHUB_WORKSPACE"
+          # Only the initial snapshot has these reviewed examples, scanner patterns
+          # and synthetic test credentials. Scan subsequent changes to the same lines.
+          root=$(git rev-list --first-parent --max-parents=0 origin/master)
+          [[ "$root" =~ ^[0-9a-f]{40}$ ]]
+          cat > "$RUNNER_TEMP/ignore" <<EOF
+          $root:apps/multiplayer_runtime/test/release_routing_test.dart:generic-api-key:181
+          $root:apps/multiplayer_runtime/test/wasm_storage_test.dart:generic-api-key:14
+          $root:apps/multiplayer_runtime/test/wasm_world_test.dart:generic-api-key:1267
+          $root:apps/multiplayer_runtime/test/wasm_world_test.dart:generic-api-key:1287
+          $root:apps/multiplayer_runtime/test/wasm_world_test.dart:generic-api-key:147
+          $root:packages/devolve_publishing/lib/src/secret_scanner.dart:private-key:28
+          $root:packages/devolve_publishing/lib/src/secret_scanner.dart:private-key:31
+          $root:packages/devolve_publishing/test/secret_scanner_test.dart:generic-api-key:38
+          $root:packages/devolve_realtime/test/bounded_websocket_test.dart:generic-api-key:46
+          $root:packages/devolve_realtime/test/relay_and_quotas_test.dart:generic-api-key:206
+          EOF
+          "$RUNNER_TEMP/actionlint"
+          range="origin/master..$HEAD"
+          if [[ "$BASE" =~ ^[a-f0-9]{40}$ && "$BASE" != 0000000000000000000000000000000000000000 ]]; then
+            # A force push can make the old tip unreachable. Scan the full new history.
+            range="$HEAD"
+            if git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+              range="$BASE..$HEAD"
+            fi
+          elif [[ "$HEAD" == "$(git rev-parse origin/master)" ]]; then
+            range="$HEAD^!"
+          fi
+          "$RUNNER_TEMP/gitleaks" git --redact --ignore-gitleaks-allow --config "$RUNNER_TEMP/rules.toml" \
+            --gitleaks-ignore-path "$RUNNER_TEMP/ignore" --log-opts="$range" .
+      - name: Select affected checks
+        id: changes
+        run: |
+          python3 -m unittest discover -s .github/scripts -p 'test_ci_changes.py'
+          python3 .github/scripts/ci_changes.py | tee -a "$GITHUB_OUTPUT"
+
+  agent:
+    name: Build agent publisher (${{ matrix.target }})
+    # Spend native runner minutes only after Linux validation succeeds.
+    needs: [security, build, npm-sdk, multiplayer-runtime]
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v'))
+    env:
+      DEVOLVE_UPDATE_PUBLIC_KEY: ${{ vars.DEVOLVE_UPDATE_PUBLIC_KEY }}
+      DEVOLVE_UPDATE_TRUST_DIR: release
+    runs-on: ${{ matrix.host }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { host: macos-15, target: darwin-arm64 }
+          - { host: macos-15-intel, target: darwin-amd64 }
+          - { host: ubuntu-24.04, target: linux-amd64 }
+          - { host: ubuntu-24.04-arm, target: linux-arm64 }
+          - { host: windows-11-arm, target: windows-arm64 }
+          - { host: windows-2025, target: windows-amd64 }
+    defaults:
+      run:
+        working-directory: apps/publisher_cli
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1
+        with:
+          sdk: 3.12.1
+          architecture: ${{ endsWith(matrix.target, 'arm64') && 'arm64' || 'x64' }}
+      - run: dart pub get
+      - name: Check Windows Credential Manager
+        if: runner.os == 'Windows'
+        working-directory: packages/devolve_credentials
+        env:
+          DEVOLVE_TEST_NATIVE_STORE: '1'
+        run: dart pub get && dart test test/native_store_test.dart
+      - name: Build unsigned publisher CLI
+        run: dart run tool/bundle_agent.dart --target ${{ matrix.target }} --output build/agent
+      - name: Verify packaged publisher CLI
+        run: dart run tool/verify_bundle.dart build/agent
+      - name: Test Unix installer
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          export DEVOLVE_BIN_DIR="$RUNNER_TEMP/devolve bin"
+          checksum=$(jq -r '."${{ matrix.target }}".sha256' build/agent/downloads.json)
+          sh tool/install.sh "$PWD/build/agent" "$checksum"
+          "$DEVOLVE_BIN_DIR/devolve" --version
+      - name: Test Windows installer
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $env:DEVOLVE_BIN_DIR = Join-Path $env:RUNNER_TEMP 'devolve bin'
+          $manifest = Get-Content -Raw build/agent/downloads.json | ConvertFrom-Json
+          ./tool/install.ps1 -Source "$PWD/build/agent" -Sha256 $manifest.'${{ matrix.target }}'.sha256
+          & "$env:DEVOLVE_BIN_DIR/devolve.exe" --version
+          dart run tool/verify_windows_update.dart "$env:DEVOLVE_BIN_DIR/devolve.exe"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: agent-${{ matrix.target }}
+          path: |
+            apps/publisher_cli/build/agent/*.zip
+            apps/publisher_cli/build/agent/release-keys.json*
+          if-no-files-found: error
+
+  release-gate:
+    name: Check release protections
+    needs: [agent, build, npm-sdk, multiplayer-runtime, security]
+    if: >-
+      github.repository == 'devolve-gg/devolve_sdk' &&
+      ((github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) ||
+       (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master'))
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - name: Require reviewed environments and a commit on master
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          repo="repos/$GITHUB_REPOSITORY"
+          gh api "$repo/branches/master" | jq -e '.protected == true'
+          gh api "$repo/compare/$GITHUB_SHA...master" | jq -e '.behind_by == 0'
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            [[ "$GITHUB_REF_NAME" =~ ^v[0-9][A-Za-z0-9.+-]*$ ]]
+            gh api "$repo/commits/$GITHUB_REF_NAME" | jq -e --arg sha "$GITHUB_SHA" '.sha == $sha'
+            gh api "$repo/rulesets" | jq -e 'any(.[]; .name == "CLI release tags" and .target == "tag" and .enforcement == "active")'
+          fi
+          for name in cli-apple cli-release; do
+            gh api "$repo/environments/$name" | jq -e '
+              .can_admins_bypass == false and .deployment_branch_policy.custom_branch_policies == true and
+              any(.protection_rules[]; .type == "required_reviewers" and (.reviewers | length > 0))'
+          done
+
+  sign-apple:
+    name: Sign and notarize macOS downloads
+    needs: release-gate
+    runs-on: macos-15
+    timeout-minutes: 90
+    environment: cli-apple
+    permissions:
+      actions: read
+    steps:
+      # Fixed archive members only. Never execute a build, script or binary from an artifact.
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          pattern: agent-darwin-*
+          path: inputs
+      - name: Prepare unsigned executables
+        shell: bash
+        run: |
+          set -euo pipefail
+          for target in darwin-arm64 darwin-amd64; do
+            archive="inputs/agent-$target/devolve-$target.zip"
+            mkdir "$target"
+            for file in devolve LICENSE release.json; do
+              unzip -p "$archive" "$file" > "$target/$file"
+            done
+            jq -e --arg target "$target" --arg rev "$GITHUB_SHA" \
+              '.format == 1 and .target == $target and .revision == $rev' "$target/release.json"
+            chmod 755 "$target/devolve"
+          done
+          mkdir signed
+          cat > entitlements.plist <<'PLIST'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <plist version="1.0"><dict>
+            <key>com.apple.security.cs.allow-unsigned-executable-memory</key><true/>
+          </dict></plist>
+          PLIST
+      - name: Sign both native images in a temporary keychain
+        env:
+          MACOS_SIGNING_P12: ${{ secrets.APPLE_MACOS_SIGNING_P12 }}
+          MACOS_SIGNING_P12_PASSWORD: ${{ secrets.APPLE_MACOS_SIGNING_P12_PASSWORD }}
+          MACOS_SIGNING_IDENTITY: ${{ secrets.APPLE_MACOS_SIGNING_IDENTITY }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          : "${MACOS_SIGNING_P12:?Missing Apple identity}" "${MACOS_SIGNING_P12_PASSWORD:?Missing password}" "${MACOS_SIGNING_IDENTITY:?Missing identity}"
+          umask 077
+          temp=$(mktemp -d "$RUNNER_TEMP/devolve-sign.XXXXXXXX")
+          keychain="$temp/signing.keychain-db"
+          trap 'security delete-keychain "$keychain" || true; rm -rf "$temp"' EXIT
+          pass=$(openssl rand -hex 32)
+          security create-keychain -p "$pass" "$keychain"
+          security unlock-keychain -p "$pass" "$keychain"
+          printf '%s' "$MACOS_SIGNING_P12" | base64 --decode > "$temp/cert.p12"
+          security import "$temp/cert.p12" -f pkcs12 -k "$keychain" -P "$MACOS_SIGNING_P12_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple: -k "$pass" "$keychain" >/dev/null
+          for target in darwin-arm64 darwin-amd64; do
+            codesign --force --timestamp --options runtime --keychain "$keychain" \
+              --sign "$MACOS_SIGNING_IDENTITY" --entitlements entitlements.plist "$target/devolve"
+            codesign --verify --strict -R '=anchor apple generic and certificate leaf[field.1.2.840.113635.100.6.1.13] exists' "$target/devolve"
+            (cd "$target" && zip -q "../signed/devolve-$target.zip" devolve LICENSE release.json)
+          done
+      - name: Require successful notarization
+        shell: bash
+        env:
+          NOTARY_API_KEY: ${{ secrets.APPLE_NOTARY_API_KEY }}
+          NOTARY_KEY_ID: ${{ secrets.APPLE_NOTARY_KEY_ID }}
+          NOTARY_ISSUER_ID: ${{ secrets.APPLE_NOTARY_ISSUER_ID }}
+        run: |
+          set -euo pipefail
+          : "${NOTARY_API_KEY:?Missing notary key}" "${NOTARY_KEY_ID:?Missing key ID}" "${NOTARY_ISSUER_ID:?Missing issuer}"
+          umask 077
+          temp=$(mktemp -d "$RUNNER_TEMP/devolve-notary.XXXXXXXX")
+          trap 'rm -rf "$temp"' EXIT
+          printf '%s' "$NOTARY_API_KEY" | base64 --decode > "$temp/key.p8"
+          for archive in signed/*.zip; do
+            xcrun notarytool submit "$archive" --wait --output-format json \
+              --key "$temp/key.p8" --key-id "$NOTARY_KEY_ID" --issuer "$NOTARY_ISSUER_ID" |
+              jq -e '.status == "Accepted"'
+          done
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: notarized-macos
+          path: signed/*.zip
+          if-no-files-found: error
+
+  sign-cli:
+    name: Sign publisher CLI downloads
+    needs: sign-apple
+    runs-on: ubuntu-24.04
+    environment: cli-release
+    permissions:
+      actions: read
+    env:
+      DEVOLVE_UPDATE_PUBLIC_KEY: ${{ vars.DEVOLVE_UPDATE_PUBLIC_KEY }}
+    steps:
+      # Never check out source, install dependencies or execute downloaded binaries here.
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          pattern: agent-*
+          path: inputs
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: notarized-macos
+          path: signed
+      - name: Assemble the six verified native builds
+        shell: python
+        run: |
+          import hashlib, json, os, pathlib, zipfile
+          key = os.environ['DEVOLVE_UPDATE_PUBLIC_KEY']
+          if not key:
+              raise SystemExit('Missing DEVOLVE_UPDATE_PUBLIC_KEY')
+          out = pathlib.Path('release')
+          out.mkdir()
+          manifest = {}
+          versions = set()
+          roots = set()
+          for target in ('darwin-arm64', 'darwin-amd64', 'linux-arm64', 'linux-amd64', 'windows-arm64', 'windows-amd64'):
+              name = f'devolve-{target}.zip'
+              archive = pathlib.Path('inputs', f'agent-{target}', name)
+              source_dir = archive.parent
+              if target.startswith('darwin-'):
+                  archive = pathlib.Path('signed', name)
+              with zipfile.ZipFile(archive) as bundle:
+                  if bundle.namelist().count('release.json') != 1 or bundle.getinfo('release.json').file_size > 1024:
+                      raise SystemExit(f'Invalid metadata in {name}')
+                  meta = json.loads(bundle.read('release.json'))
+              version = meta['version']
+              if (not isinstance(version, str) or not version or meta['format'] != 1
+                      or meta['target'] != target or meta['revision'] != os.environ['GITHUB_SHA']):
+                  raise SystemExit(f'Unexpected build metadata in {name}')
+              versions.add(version)
+              roots.add(meta['updateKey'])
+              for filename in ('release-keys.json', 'release-keys.json.sig'):
+                  source = source_dir / filename
+                  dest = out / filename
+                  if dest.exists() and dest.read_bytes() != source.read_bytes():
+                      raise SystemExit('Mismatched key authorization')
+                  dest.write_bytes(source.read_bytes())
+              digest = hashlib.sha256(archive.read_bytes()).hexdigest()
+              manifest[target] = dict(format=1, version=version, revision=meta['revision'],
+                                      updateKey=meta['updateKey'], file=name, sha256=digest)
+              archive.rename(out / name)
+          if len(versions) != 1 or len(roots) != 1 or key in roots:
+              raise SystemExit('Mismatched CLI versions or invalid root')
+          (out / 'downloads.json').write_text(json.dumps(manifest, indent=2) + '\n')
+      - name: Sign and verify the exact manifest bytes
+        env:
+          DEVOLVE_UPDATE_PRIVATE_KEY: ${{ secrets.DEVOLVE_UPDATE_PRIVATE_KEY }}
+        run: |
+          node --input-type=module <<'JS'
+          import {createPrivateKey, createPublicKey, sign, verify} from 'node:crypto';
+          import {readFileSync, writeFileSync} from 'node:fs';
+          const seed = Buffer.from(process.env.DEVOLVE_UPDATE_PRIVATE_KEY, 'base64');
+          const pub = Buffer.from(process.env.DEVOLVE_UPDATE_PUBLIC_KEY, 'base64');
+          if (seed.length !== 32 || pub.length !== 32) throw Error('Missing or invalid update key');
+          const key = {kty: 'OKP', crv: 'Ed25519', x: pub.toString('base64url')};
+          const privateKey = createPrivateKey({format: 'jwk', key: {...key, d: seed.toString('base64url')}});
+          const publicKey = createPublicKey({format: 'jwk', key});
+          const manifest = readFileSync('release/downloads.json');
+          const root = Buffer.from(Object.values(JSON.parse(manifest))[0].updateKey, 'base64');
+          const rootKey = createPublicKey({format: 'jwk', key: {...key, x: root.toString('base64url')}});
+          const policy = readFileSync('release/release-keys.json');
+          if (!verify(null, policy, rootKey, readFileSync('release/release-keys.json.sig'))) {
+            throw Error('Invalid root signature');
+          }
+          const authorization = JSON.parse(policy);
+          if (authorization.type !== 'devolve-cli-release-keys' || authorization.format !== 1 ||
+              !(authorization.expires > Date.now() / 1000) ||
+              !authorization.keys.includes(process.env.DEVOLVE_UPDATE_PUBLIC_KEY)) {
+            throw Error('Missing or expired release key authorization');
+          }
+          const signature = sign(null, manifest, privateKey);
+          if (!verify(null, manifest, publicKey, signature)) throw Error('Update signing key mismatch');
+          writeFileSync('release/downloads.json.sig', signature, {flag: 'wx'});
+          JS
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: publisher-cli-release
+          path: release/
+          if-no-files-found: error
+          compression-level: 0
+
+  build:
+    needs: security
+    if: needs.security.outputs.build == 'true'
+    # Supersede stale branch and PR tests. Security scans still cover every push.
+    # Tags and manual builds get distinct groups so releases are never cancelled.
+    concurrency:
+      # A docs-only push must never cancel an in-flight package test.
+      group: build-${{ needs.security.outputs.checks }}-${{ (github.event_name == 'workflow_dispatch' || github.ref_type == 'tag') && github.run_id || github.ref }}
+      cancel-in-progress: true
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1
+        with:
+          sdk: 3.14.0
+      - run: dart tool/check_dependencies.dart
+      - run: dart pub get && dart analyze && dart test
+        if: contains(fromJSON(needs.security.outputs.checks), 'oauth')
+        working-directory: packages/devolve_oauth
+      - run: dart pub get && dart analyze && dart test
+        if: contains(fromJSON(needs.security.outputs.checks), 'publishing')
+        working-directory: packages/devolve_publishing
+      - name: Test publisher CLI with one native build
+        if: contains(fromJSON(needs.security.outputs.checks), 'publisher_cli')
+        working-directory: apps/publisher_cli
+        env:
+          DEVOLVE_TEST_CHROME: '1'
+        run: |
+          dart pub get
+          dart analyze
+          dart compile exe bin/devolve.dart -o "$RUNNER_TEMP/devolve"
+          DEVOLVE_TEST_BINARY="$RUNNER_TEMP/devolve" dart test
+      - run: dart pub get && dart analyze && dart test
+        if: contains(fromJSON(needs.security.outputs.checks), 'atproto')
+        working-directory: packages/devolve_atproto
+      - run: dart pub get && dart analyze && dart test
+        if: contains(fromJSON(needs.security.outputs.checks), 'credentials')
+        working-directory: packages/devolve_credentials
+      - name: Check Linux Secret Service in a temporary keyring
+        if: contains(fromJSON(needs.security.outputs.checks), 'credentials')
+        working-directory: packages/devolve_credentials
+        env:
+          DEVOLVE_TEST_NATIVE_STORE: '1'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends gnome-keyring libsecret-tools dbus-daemon
+          XDG_RUNTIME_DIR="$(mktemp -d)"
+          XDG_DATA_HOME="$(mktemp -d)"
+          export XDG_RUNTIME_DIR XDG_DATA_HOME
+          dbus-run-session -- bash -euo pipefail <<'SH'
+          printf %s test-only | gnome-keyring-daemon --unlock --components=secrets
+          gnome-keyring-daemon --start --components=secrets
+          dart test test/native_store_test.dart
+          SH
+      - run: dart pub get && dart analyze && dart test
+        if: contains(fromJSON(needs.security.outputs.checks), 'operator_cli')
+        working-directory: apps/operator_cli
+      - run: dart pub get && dart analyze && dart test
+        if: contains(fromJSON(needs.security.outputs.checks), 'appview')
+        working-directory: apps/appview
+      - run: |
+          dart pub get
+          dart analyze
+          dart test
+          dart compile js --no-source-maps tool/web_compile_smoke.dart -o "$RUNNER_TEMP/core-smoke.js"
+        if: contains(fromJSON(needs.security.outputs.checks), 'core')
+        working-directory: packages/devolve_core
+      - run: |
+          dart pub get
+          dart analyze
+          dart test
+          dart compile js --no-source-maps tool/web_compile_smoke.dart -o "$RUNNER_TEMP/animation-smoke.js"
+        if: contains(fromJSON(needs.security.outputs.checks), 'animation')
+        working-directory: packages/devolve_animation
+      - run: dart pub get && dart analyze && dart test
+        if: contains(fromJSON(needs.security.outputs.checks), 'realtime')
+        working-directory: packages/devolve_realtime
+      - run: dart pub get && dart analyze && dart test
+        if: contains(fromJSON(needs.security.outputs.checks), 'worlds')
+        working-directory: packages/devolve_worlds
+      - run: dart run tool/build.dart && node --test test/gateway_test.mjs
+        if: contains(fromJSON(needs.security.outputs.checks), 'game_cdn')
+        working-directory: apps/game_cdn
+      - run: npm ci
+        if: contains(fromJSON(needs.security.outputs.checks), 'game_cdn')
+        working-directory: tool/integration
+      - run: node --test test/player_oauth_test.mjs
+        if: contains(fromJSON(needs.security.outputs.checks), 'game_cdn')
+        working-directory: apps/game_cdn
+      - run: dart pub get && dart run tool/code_blocks_test.dart && dart run tool/highlight_test.dart && dart run tool/build.dart
+        if: contains(fromJSON(needs.security.outputs.checks), 'docs')
+        working-directory: docs
+
+  npm-sdk:
+    needs: security
+    if: contains(fromJSON(needs.security.outputs.checks), 'npm')
+    name: Verify generated npm SDK
+    concurrency:
+      group: npm-sdk-${{ (github.event_name == 'workflow_dispatch' || github.ref_type == 'tag') && github.run_id || github.ref }}
+      cancel-in-progress: true
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            tool/integration/package-lock.json
+      - uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1
+        with:
+          sdk: 3.12.1
+      - run: dart tool/check_dependencies.dart
+        if: needs.security.outputs.build != 'true'
+      - run: npm ci
+        working-directory: tool/integration
+      - run: dart pub get && dart analyze
+        working-directory: packages/devolve_typescript_sdk_generator
+      - run: npm run build && npm test && npm run test:browser
+        working-directory: packages/devolve_typescript_sdk_generator
+      - name: Verify packed animation module in an empty consumer
+        working-directory: packages/devolve_typescript_sdk_generator
+        run: |
+          consumer="$(mktemp -d)"
+          dart run tool/build.dart --with-source
+          archive="$(npm pack --ignore-scripts --silent --pack-destination "$consumer" | tail -1)"
+          dart analyze
+          cp test/animation.mjs "$consumer/"
+          cd "$consumer"
+          npm install --offline --ignore-scripts --no-audit --no-fund "./$archive"
+          node animation.mjs
+      - run: sh tool/test_broadcast_channel.sh
+        working-directory: packages/devolve_core
+
+  multiplayer-runtime:
+    needs: security
+    if: contains(fromJSON(needs.security.outputs.checks), 'multiplayer_runtime')
+    concurrency:
+      group: multiplayer-runtime-${{ (github.event_name == 'workflow_dispatch' || github.ref_type == 'tag') && github.run_id || github.ref }}
+      cancel-in-progress: true
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1
+        with:
+          sdk: 3.12.1
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with:
+          targets: wasm32-unknown-unknown
+      - run: dart tool/check_dependencies.dart
+        if: needs.security.outputs.build != 'true' && !contains(fromJSON(needs.security.outputs.checks), 'npm')
+      - run: dart run tool/generate_wasm_abi.dart --check
+      - name: Identify Rust toolchain for dependency cache
+        id: rust
+        if: github.event_name != 'workflow_dispatch' && github.ref_type != 'tag'
+        run: echo "version=$(rustc -Vv | sha256sum | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - name: Cache Cargo downloads and compiled host dependencies
+        if: steps.rust.outputs.version != ''
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            apps/multiplayer_runtime/wasm_host/target/debug
+          key: host-${{ runner.os }}-${{ runner.arch }}-${{ steps.rust.outputs.version }}-${{ hashFiles('apps/multiplayer_runtime/wasm_host/Cargo.*') }}
+      - name: Always compile the current host sources
+        if: steps.rust.outputs.version != ''
+        run: cargo clean --locked --manifest-path apps/multiplayer_runtime/wasm_host/Cargo.toml -p devolve-wasm-host
+      - run: cargo test --locked --manifest-path apps/multiplayer_runtime/wasm_host/Cargo.toml
+      - name: Build standalone host for full runs or if Cargo omitted it
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch || "$GITHUB_REF" == refs/tags/* ||
+                ! -x apps/multiplayer_runtime/wasm_host/target/debug/devolve-wasm-host ]]; then
+            cargo build --locked --manifest-path apps/multiplayer_runtime/wasm_host/Cargo.toml
+          fi
+      - run: dart pub get
+        working-directory: apps/appview
+      - run: dart pub get && dart analyze && dart test
+        working-directory: packages/physics_react3d
+      - run: dart pub get && dart analyze && dart test
+        working-directory: apps/multiplayer_runtime

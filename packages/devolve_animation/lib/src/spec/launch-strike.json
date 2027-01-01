@@ -1,0 +1,32 @@
+{
+  "format": "devolve.animation",
+  "version": 2,
+  "id": "launch-strike",
+  "durationMs": 1000,
+  "tracks": [
+    {
+      "id": "approach",
+      "target": "actor",
+      "channel": "path.progress",
+      "keys": [
+        {"id": "a0", "t": 0, "value": 0, "ease": "linear"},
+        {"id": "a1", "t": 600, "value": 0.9, "ease": "smoothstep"},
+        {"id": "a2", "t": 1000, "value": 1}
+      ]
+    },
+    {
+      "id": "jump",
+      "target": "actor",
+      "channel": "path.lift",
+      "keys": [
+        {"id": "j0", "t": 0, "value": 0, "ease": "smoothstep"},
+        {"id": "j1", "t": 300, "value": 1.2, "ease": "smoothstep"},
+        {"id": "j2", "t": 600, "value": 0}
+      ]
+    }
+  ],
+  "events": [
+    {"id": "hit", "t": 600, "kind": "marker", "name": "impact"},
+    {"id": "dust", "t": 600, "kind": "effect", "ref": "landing-dust", "target": "actor", "optional": true}
+  ]
+}

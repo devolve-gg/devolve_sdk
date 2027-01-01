@@ -1,0 +1,11 @@
+{
+  "bindings":{"actor":{"start":[0,0,0],"end":[0,0,-1]},"beacon":{"start":[0,1,-2],"end":[0,1,-2]}},
+  "catalog":{"root":"actor","sockets":["outlet"],"sounds":["click"],"materials":["alloy"]},
+  "effects":["pulse"],
+  "samples":[
+    {"ms":0,"outlet":[0,0.6,-1],"active":false},
+    {"ms":500,"outlet":[0,1.4660254037844385,-1],"active":true,"ageMs":250},
+    {"ms":1000,"outlet":[0,0.6,-2],"active":false}
+  ],
+  "events":[["probe",250],["hit",500],["snap",500]]
+}

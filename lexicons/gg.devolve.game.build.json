@@ -1,0 +1,250 @@
+{
+  "lexicon": 1,
+  "id": "gg.devolve.game.build",
+  "defs": {
+    "main": {
+      "type": "record",
+      "key": "any",
+      "description": "Static game release. The key is the first 128 bits of the canonical manifest SHA-256 encoded in lowercase hex.",
+      "record": {
+        "type": "object",
+        "required": [
+          "entry",
+          "files"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Game name displayed during player authorization.",
+            "maxLength": 64
+          },
+          "entry": {
+            "type": "string",
+            "maxLength": 220
+          },
+          "startup": {
+            "type": "ref",
+            "ref": "#startup"
+          },
+          "files": {
+            "type": "array",
+            "maxLength": 256,
+            "items": {
+              "type": "ref",
+              "ref": "#file"
+            }
+          },
+          "services": {
+            "type": "array",
+            "maxLength": 3,
+            "items": {
+              "type": "string",
+              "knownValues": [
+                "stateless-worker",
+                "stateful-worker",
+                "physics"
+              ]
+            }
+          },
+          "playerCollections": {
+            "type": "array",
+            "description": "Public player record collections used by this game.",
+            "maxLength": 32,
+            "items": { "type": "string", "format": "nsid" }
+          },
+          "agent": {
+            "type": "ref",
+            "ref": "#agentAction"
+          },
+          "worker": {
+            "type": "ref",
+            "ref": "#worker"
+          },
+          "physics": {
+            "type": "ref",
+            "ref": "#physics"
+          }
+        }
+      }
+    },
+    "startup": {
+      "type": "object",
+      "description": "Disjoint lists of release paths. Critical assets are warmed at preview. Deferred assets are loaded by the game.",
+      "properties": {
+        "critical": { "type": "array", "maxLength": 8, "items": { "type": "string", "maxLength": 220 } },
+        "preload": { "type": "array", "maxLength": 8, "items": { "type": "string", "maxLength": 220 } },
+        "deferred": { "type": "array", "maxLength": 256, "items": { "type": "string", "maxLength": 220 } }
+      }
+    },
+    "file": {
+      "type": "object",
+      "required": [
+        "path",
+        "blob"
+      ],
+      "properties": {
+        "path": {
+          "type": "string",
+          "maxLength": 220
+        },
+        "blob": {
+          "type": "blob",
+          "accept": [
+            "*/*"
+          ],
+          "maxSize": 268435456
+        }
+      }
+    },
+    "agentAction": {
+      "type": "object",
+      "required": [
+        "label",
+        "instructions",
+        "collection",
+        "blobTypes"
+      ],
+      "properties": {
+        "label": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "instructions": {
+          "type": "string",
+          "maxLength": 220
+        },
+        "collection": {
+          "type": "string",
+          "format": "nsid"
+        },
+        "blobTypes": {
+          "type": "array",
+          "maxLength": 12,
+          "items": {
+            "type": "string",
+            "maxLength": 80
+          }
+        }
+      }
+    },
+    "worker": {
+      "type": "object",
+      "required": [
+        "module",
+        "abi",
+        "operations"
+      ],
+      "properties": {
+        "module": {
+          "type": "string",
+          "maxLength": 220
+        },
+        "modules": {
+          "type": "array",
+          "maxLength": 7,
+          "items": {"type": "string", "maxLength": 220},
+          "description": "Additional Wasm file paths selectable by a realtime world."
+        },
+        "abi": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2
+        },
+        "http": {
+          "type": "array", "maxLength": 32,
+          "items": {"type": "ref", "ref": "#workerHttp"}
+        },
+        "operations": {
+          "type": "unknown",
+          "description": "Map of operation names to caller and host capability lists. Validated by the game host."
+        },
+        "rules": {
+          "type": "string",
+          "maxLength": 220,
+          "description": "Optional dedicated integer-profile Wasm module for public match operations."
+        },
+        "world": {
+          "type": "ref",
+          "ref": "#workerRoom"
+        }
+      }
+    },
+    "workerHttp": {
+      "type": "object", "required": ["module", "method", "url"],
+      "properties": {
+        "module": {"type": "string", "maxLength": 220},
+        "method": {"type": "string", "enum": ["GET", "POST", "PUT"]},
+        "url": {"type": "string", "maxLength": 2048},
+        "responsePath": {
+          "type": "string", "maxLength": 256,
+          "description": "Optional path to one JSON scalar for authenticated calls. Without it, the worker receives only the HTTP status."
+        },
+        "auth": {"type": "ref", "ref": "#workerHttpAuth"}
+      }
+    },
+    "workerHttpAuth": {
+      "type": "object", "required": ["secret", "header"],
+      "properties": {
+        "secret": {"type": "string", "maxLength": 40},
+        "header": {"type": "string", "maxLength": 40},
+        "scheme": {"type": "string", "maxLength": 40}
+      }
+    },
+    "workerRoom": {
+      "type": "object",
+      "required": [
+        "callers",
+        "tickHz",
+        "capacity"
+      ],
+      "properties": {
+        "callers": {
+          "type": "array",
+          "minLength": 1,
+          "maxLength": 32,
+          "items": {
+            "type": "string",
+            "maxLength": 261
+          }
+        },
+        "tickHz": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 60
+        },
+        "capacity": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 64
+        }
+      }
+    },
+    "physics": {
+      "type": "object",
+      "required": [
+        "engine"
+      ],
+      "properties": {
+        "engine": {
+          "type": "string",
+          "knownValues": [
+            "reactphysics3d"
+          ]
+        },
+        "callers": {
+          "type": "array",
+          "minLength": 1,
+          "maxLength": 32,
+          "items": {
+            "type": "string",
+            "maxLength": 261
+          }
+        },
+        "allowCustomScenes": {
+          "type": "boolean",
+          "description": "Allow Worlds to load CID-verified .dphys physics scene blobs from player PDS repositories."
+        }
+      }
+    }
+  }
+}

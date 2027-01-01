@@ -1,0 +1,95 @@
+{
+  "lexicon": 1,
+  "id": "gg.devolve.world",
+  "defs": {
+    "main": {
+      "type": "record",
+      "key": "any",
+      "description": "The owning player or publisher defines a World, its discovery listing flag, lifecycle status, admission rules, and optional owner-managed config in this record (at://<hostDid>/gg.devolve.world/<rkey>).",
+      "record": {
+        "type": "object",
+        "required": [
+          "game",
+          "capacity",
+          "listed",
+          "status",
+          "createdAt"
+        ],
+        "properties": {
+          "game": {
+            "type": "string",
+            "format": "at-uri",
+            "description": "AT-URI of the game catalog record (at://<publisherDid>/gg.devolve.game.catalog/<rkey>)."
+          },
+          "capacity": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 256,
+            "description": "Maximum concurrent connected slots (1..64 on Devolve's managed runtime)."
+          },
+          "listed": {
+            "type": "boolean",
+            "description": "Whether AppView lists this World in public discovery (/v1/worlds). Independent of inviteHash and allowedDids admission controls."
+          },
+          "hosting": {
+            "type": "string",
+            "description": "Where the world runs. Older records may omit this field. This declaration does not authorize managed compute.",
+            "knownValues": [
+              "player",
+              "publisher",
+              "managed"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "description": "Stored lifecycle status set by the World owner. Once an optional expiresAt timestamp passes, the effective status is expired.",
+            "knownValues": [
+              "active",
+              "paused"
+            ]
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "endpoint": {
+            "type": "string",
+            "format": "uri",
+            "maxLength": 256,
+            "description": "WebSocket join URL (e.g. wss://realtime.devolve.gg/play/<hostDid>/<rkey> or a self-hosted server)."
+          },
+          "inviteHash": {
+            "type": "string",
+            "minLength": 64,
+            "maxLength": 64,
+            "description": "Optional SHA-256 hex digest of the invite secret for invite-gated worlds."
+          },
+          "allowedDids": {
+            "type": "array",
+            "minLength": 1,
+            "maxLength": 64,
+            "items": {
+              "type": "string",
+              "format": "did",
+              "maxLength": 256
+            },
+            "description": "Optional DID allowlist enforced at WebSocket upgrade. When present, only authenticated players whose DID is in this list may connect."
+          },
+          "config": {
+            "type": "unknown",
+            "description": "Optional owner-controlled World configuration or slow-changing host state (e.g. map name, match rules, or initial physics scene). Managed runtimes never trust this field for module selection."
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "datetime"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "datetime",
+            "description": "Optional deadline after which the World's effective status is expired and new joins are refused. Omit for permanent Worlds."
+          }
+        }
+      }
+    }
+  }
+}

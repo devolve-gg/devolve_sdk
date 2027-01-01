@@ -1,0 +1,131 @@
+{
+  "name": "devolve-world-protocol",
+  "title": "Devolve realtime wire protocol",
+  "specVersion": 2,
+  "description": "RFC 6455 wire contract of WorldInstance. The module emits opaque bytes with zero Devolve headers or automatic instance frames.",
+  "sources": {
+    "hub": "packages/devolve_realtime/lib/src/client/world_instance.dart",
+    "authority": "packages/devolve_realtime/lib/src/client/world_module.dart",
+    "slotMask": "packages/devolve_realtime/lib/src/client/slot_mask.dart",
+    "clock": "packages/devolve_realtime/lib/src/client/step_clock.dart",
+    "wasmAuthority": "apps/multiplayer_runtime/lib/src/wasm_world_authority.dart",
+    "stockRelay": "packages/devolve_realtime/lib/src/relay_world_module.dart",
+    "physicsModule": "packages/physics_react3d/lib/src/physics_world_module.dart",
+    "wasmAbi": "packages/devolve_publishing/lib/wasm_abi.dart"
+  },
+  "transport": {
+    "worldRecord": "at://<hostDid>/gg.devolve.world/<rkey>. The record's game field points to the publisher's catalog. Its endpoint can advertise the full WebSocket join URL, including a developer-run server.",
+    "connect": "On the shared Multiplayer Runtime, connect to wss://<server>/(relay|physics|wasm|play)/<hostDid>/<rkey>?ticket=pt_... with an optional &invite=<secret> for invite-gated worlds (and optional top-level allowedDids DID allowlist). On cold wake, RealtimeServer reads the record addressed by the host DID and key in the path and checks admission and release capabilities before waking a WorldInstance.",
+    "framing": "The server sends game messages as RFC 6455 binary frames (opcode 0x02). Inbound binary payloads and UTF-8 bytes from inbound text frames reach the same byte interface."
+  },
+  "limits": {
+    "maxFrameBytes": 65536,
+    "inputRate": {
+      "packetsPerSecond": 120,
+      "edgePacketsPerSecond": 60,
+      "edgeBytesPerSecond": 16384,
+      "scope": "per peer; exceeded limits close with 1008"
+    },
+    "stallBuffer": {
+      "capPackets": 120,
+      "expirySeconds": 1,
+      "credit": "after a host stall of at least 100 ms each peer gets stallMs * 120/1000 extra packets (capped)"
+    },
+    "slowConsumer": {
+      "maxOutboundBytesPerSecond": 2097152,
+      "eviction": "close 1001 'Slow consumer'"
+    },
+    "resume": {
+      "resumeGraceSeconds": 15,
+      "resumeGraceNote": "A verified DID can reattach its reserved slot, even in a full world, and trigger onReconnect(slot) / Wasm RECONNECT (4)."
+    },
+    "world": {
+      "capacity": "1..64 slots; attaches beyond capacity close with 1008 'Session is full'",
+      "tickHz": "0 (event-driven, zero idle ticks) or 1..60 Hz",
+      "clock": "fixed step 1/simulationHz; wall-clock catch-up clamped to 0.1 s per advance"
+    }
+  },
+  "frames": [
+    {
+      "name": "binary (game-defined)",
+      "direction": "bidirectional",
+      "handledBy": "authority",
+      "lane": "binary (opcode 0x02)",
+      "when": "Any game payload sent over WebSocket. The authority receives bytes through onInput or Wasm INPUT (3) and emits bytes through SEND or SEND_BATCH. The transport accepts inbound text as UTF-8 bytes.",
+      "fields": [
+        {
+          "name": "payload",
+          "type": "bytes",
+          "required": true,
+          "note": "exact raw bytes starting at offset 0; zero Devolve header bytes"
+        }
+      ]
+    }
+  ],
+  "closeCodes": [
+    {
+      "code": 1000,
+      "reason": "Client left / Reconnected elsewhere",
+      "when": "voluntary clean client close (frees slot immediately) or same DID resumed on a new socket"
+    },
+    {
+      "code": 1001,
+      "reason": "Host closed the world / Slow consumer",
+      "when": "hub.close() shutdown/drain or outbound socket write budget exceeded"
+    },
+    {
+      "code": 1008,
+      "reason": "Policy violation",
+      "when": "Session is full, rate limit exceeded, or evicted by authority via kick_mask"
+    },
+    {
+      "code": 1009,
+      "reason": "Message too large",
+      "when": "inbound WebSocket frame exceeds 64 KiB"
+    }
+  ],
+  "guestAbi": {
+    "version": 2,
+    "stepTime": "on_step(tick: i32, now_ms: i64, events_ptr: i32, events_len: i32) and on_close(now_ms: i64) receive host Unix epoch milliseconds clamped to be non-decreasing within a live instance.",
+    "eventHeader": {
+      "bytes": 8,
+      "alignment": 8,
+      "fields": [
+        "u8 tag",
+        "u8 slot",
+        "u16_le payload_len",
+        "u32_le age_us"
+      ],
+      "age": "Monotonic elapsed microseconds from event receipt to batch construction, saturated at 0xffffffff.",
+      "order": "Retained events are delivered in arrival order across all slots."
+    },
+    "eventTags": {
+      "JOIN": 1,
+      "LEAVE": 2,
+      "INPUT": 3,
+      "RECONNECT": 4,
+      "HTTP_RESULT": 5
+    },
+    "stepFlags": {
+      "SEND": 1,
+      "SEND_BATCH": 2,
+      "WRITE_RECORDS": 4,
+      "CHECKPOINT_BYTES": 8,
+      "WAKE": 16,
+      "HTTP_REQUEST": 32
+    },
+    "stepHeader": {
+      "bytes": 48,
+      "alignment": 8
+    },
+    "envelopeHeader": {
+      "bytes": 16,
+      "alignment": 8,
+      "fields": [
+        "u64_le targets_mask",
+        "u32_le payload_len",
+        "u32_le reserved=0"
+      ]
+    }
+  }
+}

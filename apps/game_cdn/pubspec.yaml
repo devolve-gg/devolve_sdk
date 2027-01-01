@@ -1,0 +1,18 @@
+name: devolve_game_cdn
+description: JavaScript bindings for the Devolve gateway's shared Dart release rules.
+version: 0.1.0
+publish_to: none
+environment:
+  sdk: ^3.12.0
+dependencies:
+  devolve_atproto:
+    path: ../../packages/devolve_atproto
+  crypto: ^3.0.6
+  devolve_core:
+    path: ../../packages/devolve_core
+  web: ^1.1.1
+  devolve_publishing:
+    path: ../../packages/devolve_publishing
+
+dev_dependencies:
+  test: ^1.25.0

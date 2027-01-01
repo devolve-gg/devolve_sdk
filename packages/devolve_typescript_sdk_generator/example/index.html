@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Launch study · Animation Workshop</title>
+<style>
+* {box-sizing:border-box}
+body {margin:3vh auto;padding:0 1rem;max-width:900px;background:#101621;color:#eef5ff;font:16px/1.5 system-ui}
+h1 {letter-spacing:-.04em;margin:0 0 .6rem} small,output {color:#85eadb;font:600 14px monospace}
+canvas {touch-action:none;display:block;width:100%;height:auto;border-radius:18px}
+#editor {background:#1c293e;border-radius:18px;margin-top:12px;padding:16px}
+.row {display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:.4rem 0}
+button,select,input {background:#2b3b51;color:white;border:1px solid #4a5f79;border-radius:9px;min-height:44px;padding:6px 12px;font:inherit}
+:focus-visible {outline:3px solid #ffb869}
+button {cursor:pointer} button:hover,button[aria-pressed=true],#save {background:#85eadb;color:#0c2534}
+input[type=range] {accent-color:#85eadb;flex:1;min-width:120px}
+input[type=number] {width:100px} label {display:flex;align-items:center;gap:6px}
+#keys {position:relative;height:46px;margin:0 24px}
+#keys button {position:absolute;transform:translateX(-50%);min-width:44px}
+#keys:before {content:"";position:absolute;top:50%;height:1px;width:100%;background:#85eadb}
+#save:disabled {background:#354256;color:#ddd;cursor:default}
+#storage,#message {color:#ffc27b} #keys button {touch-action:none}
+</style>
+<small>ANIMATION WORKSHOP / 01</small> · <a style="color:#85eadb" href="/rig">Open Gripper lab</a>
+<h1>Launch study</h1>
+<canvas width="960" height="480" aria-label="Cargo shuttle rehearsal"></canvas>
+<section id="editor" aria-label="Animation timeline">
+<div class="row">
+<label>Target <select id="target"></select></label>
+<label>Action <select id="action"></select></label>
+<label>Track <select id="track"></select></label>
+<output id="status" aria-live="polite"></output>
+<span role="status" id="storage"></span>
+</div>
+<div class="row"><button id="play">Play</button><input type="range" id="time" aria-label="Playhead" min="0" max="1000" value="300">
+<output id="clock"></output><label><input type="checkbox" id="slow">¼ speed</label><label><input type="checkbox" id="loop">Loop</label></div>
+<div id="keys"></div>
+<div class="row">
+<label><input type="checkbox" id="auto">Auto-key lift</label>
+<span id="help">Drag the shuttle up or down to set height.</span>
+</div>
+<div class="row">
+<label>Template <select id="template"><option>leap</option><option>dash</option><option>recoil</option></select></label>
+<button id="propose">Preview template</button><button id="accept" disabled>Accept</button>
+<output id="change"></output></div>
+<div class="row"><label>Time (ms)<input id="at" type="number" min="0" max="1000" required></label>
+<label>Value <input id="value" type="number" step="any" required></label>
+<label>Ease <select id="ease"><option>linear</option><option>smoothstep</option><option>step</option></select></label>
+<button id="apply">Apply key</button><button id="compare" aria-pressed="false">Original</button></div>
+<div class="row"><button id="undo">Undo</button><button id="redo">Redo</button><button id="reset">Reset</button>
+<button id="discard">Discard</button><button id="save">Save locally</button><span role="alert" id="message"></span></div>
+</section>
+<script type="module" src="scene.js"></script></html>

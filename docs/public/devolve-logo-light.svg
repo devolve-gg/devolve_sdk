@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 412 68" role="img" aria-label="DE/VOLVE.GG">
+  <title>DE/VOLVE.GG</title>
+  <g transform="translate(0 3) scale(0.088) translate(-192 -164)" fill-rule="evenodd">
+    <path fill="#FFFFFF" d="M 224 164 L 693 164 L 836 307 L 836 363 L 814 385 L 744 385 L 631 272 L 348 272 L 292 328 L 292 664 L 348 720 L 631 720 L 744 607 L 814 607 L 836 629 L 836 685 L 693 828 L 224 828 A 32 32 0 0 1 192 796 L 192 196 A 32 32 0 0 1 224 164 Z"/>
+    <circle cx="624" cy="496" r="120" fill="#2C6EF2"/>
+  </g>
+  <g transform="translate(76 11)" fill="#FFFFFF" fill-rule="evenodd">
+    <path d="M 0 0 H 27 L 29 2 V 42 L 27 44 H 0 Z M 9.2 9.2 H 19 L 19.8 10 V 34 L 19 34.8 H 9.2 Z"/>
+    <path d="M 36 0 H 61.5 V 9.2 H 45.2 V 17.4 H 58.5 V 26.6 H 45.2 V 34.8 H 61.5 V 44 H 36 Z"/>
+    <path d="M 64 46 L 78 -2 H 83.5 L 69.5 46 Z"/>
+    <path d="M 84.5 0 H 94 L 99 30.5 L 104 0 H 113.5 L 103.6 44 H 94.4 Z"/>
+    <path d="M 122.5 0 H 147.5 L 149.5 2 V 42 L 147.5 44 H 122.5 L 120.5 42 V 2 Z M 130.5 9.2 H 139.5 L 140.3 10 V 34 L 139.5 34.8 H 130.5 L 129.7 34 V 10 Z"/>
+    <path d="M 156.5 0 H 165.7 V 34.8 H 180 V 44 H 156.5 Z"/>
+    <path d="M 183 0 H 192.5 L 197.5 30.5 L 202.5 0 H 212 L 202.1 44 H 192.9 Z"/>
+    <path d="M 218.5 0 H 244 V 9.2 H 227.7 V 17.4 H 241 V 26.6 H 227.7 V 34.8 H 244 V 44 H 218.5 Z"/>
+    <path d="M 251.5 35 H 260.5 V 44 H 251.5 Z"/>
+    <path d="M 267.5 0 H 291.5 L 293.5 2 V 14 H 284.5 V 9.8 L 283.7 9 H 275.3 L 274.5 9.8 V 34.2 L 275.3 35 H 283.7 L 284.5 34.2 V 28 H 279.5 V 20 H 293.5 V 42 L 291.5 44 H 267.5 L 265.5 42 V 2 Z"/>
+    <path d="M 300.5 0 H 324.5 L 326.5 2 V 14 H 317.5 V 9.8 L 316.7 9 H 308.3 L 307.5 9.8 V 34.2 L 308.3 35 H 316.7 L 317.5 34.2 V 28 H 312.5 V 20 H 326.5 V 42 L 324.5 44 H 300.5 L 298.5 42 V 2 Z"/>
+  </g>
+</svg>

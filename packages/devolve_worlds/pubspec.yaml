@@ -1,0 +1,8 @@
+name: devolve_worlds
+description: Browser-safe identifiers and records for published Devolve worlds.
+version: 0.1.0
+publish_to: none
+environment:
+  sdk: ^3.12.0
+dev_dependencies:
+  test: ^1.25.6

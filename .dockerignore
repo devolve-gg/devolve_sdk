@@ -1,0 +1,12 @@
+.dart_tool/
+build/
+.git/
+*.md
+docs/
+**/node_modules
+**/dist
+**/__pycache__
+**/target
+**/.env
+**/.dev.vars
+**/.tina

@@ -1,0 +1,21 @@
+name: devolve_operator_cli
+description: Privileged operator CLI for administering a Devolve installation.
+version: 0.1.0
+publish_to: none
+environment:
+  sdk: ^3.12.0
+executables:
+  devolve-operator: devolve_operator
+dependencies:
+  args: ^2.7.0
+  http: ^1.6.0
+  path: ^1.9.0
+  sqlite3: ^2.9.4
+  devolve_credentials:
+    path: ../../packages/devolve_credentials
+  devolve_oauth:
+    path: ../../packages/devolve_oauth
+  devolve_publishing:
+    path: ../../packages/devolve_publishing
+dev_dependencies:
+  test: ^1.25.6

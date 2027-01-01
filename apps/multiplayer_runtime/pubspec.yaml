@@ -1,0 +1,21 @@
+name: devolve_multiplayer_runtime
+description: Stateless runtime hosting Devolve multiplayer worlds (Relay, 20 Hz ReactPhysics3D, and Wasm workers).
+publish_to: none
+environment:
+  sdk: ^3.12.0
+dependencies:
+  args: ^2.7.0
+  crypto: ^3.0.6
+  devolve_publishing:
+    path: ../../packages/devolve_publishing
+  devolve_realtime:
+    path: ../../packages/devolve_realtime
+  physics_react3d:
+    path: ../../packages/physics_react3d
+dev_dependencies:
+  http: ^1.5.0
+  devolve_animation:
+    path: ../../packages/devolve_animation
+  devolve_core:
+    path: ../../packages/devolve_core
+  test: ^1.25.6

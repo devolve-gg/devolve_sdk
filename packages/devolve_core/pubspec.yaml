@@ -1,0 +1,22 @@
+name: devolve_core
+description: Guest identity and player facade with browser-safe realtime client exports.
+version: 0.1.0
+homepage: https://github.com/devolve-gg/devolve_sdk
+publish_to: none
+environment:
+  sdk: ^3.12.0
+dependencies:
+  atproto_core: ^2.4.1
+  atproto_oauth: ^0.8.3
+  devolve_atproto:
+    path: ../devolve_atproto
+  devolve_realtime:
+    path: ../devolve_realtime
+  http: ^1.5.0
+  pointycastle: ^4.0.0
+  web: ^1.1.1
+dev_dependencies:
+  devolve_node:
+    path: ../../apps/appview
+  test: ^1.25.6
+  lints: ^6.0.0

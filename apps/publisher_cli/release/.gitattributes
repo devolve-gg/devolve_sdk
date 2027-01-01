@@ -1,0 +1,3 @@
+root.pub text eol=lf
+release-keys.json text eol=lf
+*.sig binary

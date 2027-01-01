@@ -1,0 +1,15 @@
+{
+  "actor":{"start":[0,0,0],"end":[0,0,-2],"unit":1},
+  "samples":[[0,0,0,0],[300,0,1.2,-0.9],[600,0,0,-1.8],[800,0,0,-1.9],[1000,0,0,-2]],
+  "events":[["hit",600],["dust",600]],
+  "invalid":[
+    {"path":"version","value":3},
+    {"path":"id","value":"https://example.invalid"},
+    {"path":"tracks.1.keys.1.t","value":0},
+    {"path":"tracks.0.keys.2.value","value":[1,2,3]},
+    {"path":"tracks.1.channel","value":"path.progress"},
+    {"path":"tracks.1.target","value":"unknown"},
+    {"path":"events.1.optional","value":false},
+    {"path":"events.0.t","value":1001}
+  ]
+}
