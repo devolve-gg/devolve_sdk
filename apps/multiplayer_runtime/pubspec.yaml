@@ -13,7 +13,7 @@ dependencies:
   physics_react3d:
     path: ../../packages/physics_react3d
 dev_dependencies:
-  http: ^1.5.0
+  http: ^1.7.0
   devolve_animation:
     path: ../../packages/devolve_animation
   devolve_core:
