@@ -3,7 +3,7 @@
   "private": true,
   "devDependencies": {
     "@types/node": "22.20.1",
-    "babylonjs": "8.32.0",
+    "babylonjs": "9.40.0",
     "babylonjs-loaders": "8.32.0",
     "playwright": "1.65.1",
     "three": "0.180.0",
