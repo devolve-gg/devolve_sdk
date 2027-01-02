@@ -14,7 +14,7 @@ dependencies:
     path: ../devolve_realtime
   http: ^1.5.0
   pointycastle: ^4.0.0
-  web: ^1.1.1
+  web: ^1.1.2
 dev_dependencies:
   devolve_node:
     path: ../../apps/appview
