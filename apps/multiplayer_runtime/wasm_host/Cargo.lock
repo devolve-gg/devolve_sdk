@@ -286,7 +286,7 @@ dependencies = [
  "base64",
  "libc",
  "serde_json",
- "wasmparser 0.254.0",
+ "wasmparser 0.264.0",
  "wasmtime",
  "wat",
 ]
@@ -838,16 +838,6 @@ checksum = "574848c680febb315739f766586b322da8ef271572c495ff5504c780d5de40ad"
 dependencies = [
  "leb128fmt",
  "wasmparser 0.264.0",
-]
-
-[[package]]
-name = "wasmparser"
-version = "0.254.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d5769a29f799fbab136aaf65b4fe5384cd7d93fe6fc9ba0dcb6c8382a1f16e27"
-dependencies = [
- "bitflags",
- "indexmap",
 ]
 
 [[package]]
