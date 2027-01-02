@@ -129,7 +129,7 @@ jobs:
           ./tool/install.ps1 -Source "$PWD/build/agent" -Sha256 $manifest.'${{ matrix.target }}'.sha256
           & "$env:DEVOLVE_BIN_DIR/devolve.exe" --version
           dart run tool/verify_windows_update.dart "$env:DEVOLVE_BIN_DIR/devolve.exe"
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: agent-${{ matrix.target }}
           path: |
@@ -266,7 +266,7 @@ jobs:
               --key "$temp/key.p8" --key-id "$NOTARY_KEY_ID" --issuer "$NOTARY_ISSUER_ID" |
               jq -e '.status == "Accepted"'
           done
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: notarized-macos
           path: signed/*.zip
@@ -362,7 +362,7 @@ jobs:
           if (!verify(null, manifest, publicKey, signature)) throw Error('Update signing key mismatch');
           writeFileSync('release/downloads.json.sig', signature, {flag: 'wx'});
           JS
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: publisher-cli-release
           path: release/
